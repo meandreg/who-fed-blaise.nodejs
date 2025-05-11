@@ -44,23 +44,25 @@ class WhoFedBlaise {
   					})
   					.on('end', () => {
     					body = Buffer.concat(body).toString();
-						WhoFedBlaise.logger.debug('BODY =',body)
-						body = JSON.parse(body)
-						WhoFedBlaise.logger.debug('BODY =',body)
-						
-						response.writeHead(200, {'Content-Type': 'application/json'});
-						if(request.url==='/favicon.ico') {
-							const error = Response.newError('Invalid url:',request.url)
-							WhoFedBlaise.logger.error(error.message)
-							throw error
+						WhoFedBlaise.logger.debug('BODY as String =',body)
+						WhoFedBlaise.logger.debug('BODY length =',body.length)
+						if (body.length > 0) {
+							body = JSON.parse(body)
+							WhoFedBlaise.logger.debug('BODY parsed =',body)
+							response.writeHead(200, {'Content-Type': 'application/json'});
+							if(request.url==='/favicon.ico') {
+								const error = Response.newError('Invalid url:',request.url)
+								WhoFedBlaise.logger.error(error.message)
+								throw error
+							}
+							WhoFedBlaise.logger.info('URL ',request.url)
+							fnctn = new Function(request.url,body)
+							WhoFedBlaise.logger.debug(fnctn.parameters)
+							const feeding = new Feeding(fnctn)
+							feeding.getFeeds().then((result) => {
+								WhoFedBlaise.end(result,response)
+							})
 						}
-						WhoFedBlaise.logger.info('URL ',request.url)
-						fnctn = new Function(request.url,body)
-						WhoFedBlaise.logger.debug(fnctn.parameters)
-						const feeding = new Feeding(fnctn)
-						feeding.getFeeds().then((result) => {
-							WhoFedBlaise.end(result,response)
-						})
 					});
 			} catch(error) {
 				WhoFedBlaise.logger.error(error)
