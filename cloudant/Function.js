@@ -4,12 +4,12 @@ const Labels = require('./Labels.js').Labels;
 
 class Function {
 
-    logger = new Logger(Labels.LOGLEVEL_WARNING,'Function')
+    static logger = new Logger(Labels.LOGLEVEL_WARNING,'Function')
     folders = []
     parameters = {}
 
     constructor(url) {
-        this.logger.setMethod('constructor')
+        Function.logger.setMethod('constructor')
 
         const foldersAndParameters = url.split('?')
         const _parameters={}
@@ -21,86 +21,75 @@ class Function {
             })
         }
         this.parameters = _parameters
-        this.logger.info('parameters =',this.parameters)
+        Function.logger.info('parameters =',this.parameters)
 
         const _folders = foldersAndParameters[0].split('/')
         if(_folders[0]=='') _folders.shift()
         this.folders = _folders
-        this.logger.info('folders =',this.folders)
-    }
-
-    setLogger() {
-        this.logger.setMethod('setLogger')
-
-        try {
-			const loglevel = this.getParameter(Labels.LOGLEVEL,undefined,_logger)
-			this.logger = new Logger(loglevel,'function')
-		} catch(error) {
-			this.logger.debug('Default logger used')
-		}
+        Function.logger.info('folders =',this.folders)
     }
 
     setLogLevel(logger) {
-        this.logger.setMethod('setLogLevel')
+        Function.logger.setMethod('setLogLevel')
 
         try {
 			const loglevel = this.getParameter(Labels.LOGLEVEL)
 			logger.setLevel(loglevel)
 		} catch(error) {
-			this.logger.debug('Default logger used')
+			Function.logger.debug('Default logger used')
 		}
     }
 
     getLogLevel() {
-        this.logger.setMethod('getLogLevel')
+        Function.logger.setMethod('getLogLevel')
         
         try {
 			var loglevel = this.getParameter(Labels.LOGLEVEL)
-            this.logger.debug(Labels.LOGLEVEL,'=',loglevel)
+            Function.logger.debug(Labels.LOGLEVEL,'=',loglevel)
 			return loglevel
 		} catch(error) {
-			this.logger.debug('Default logger used')
+			Function.logger.debug('Default logger used')
 		}
     }
 
     getFolder(index,dflt) {
-        this.logger.setMethod('getFolder',index,dflt)
+        Function.logger.setMethod('getFolder',index,dflt)
         
         try {
             if(0<=index && index<this.folders.length) {
                 const value = this.folders[index]
-                this.logger.info('folders[',index,'] =',value)
+                Function.logger.info('folders[',index,'] =',value)
                 return value
             } else if (dflt === undefined) {
                 const response = Response.newError('folders[',index,'] out of bounds')
-                this.logger.error(response.message)
+                Function.logger.error(response.message)
                 throw response
             } else {
-                this.logger.warn('folders[',index,'] out of bounds. Return default:',dflt)
+                Function.logger.warn('folders[',index,'] out of bounds. Return default:',dflt)
                 return dflt
             }
         } catch {
-            this.logger.error(error)
+            Function.logger.error(error)
         }
     }
 
     getParameter(label,dflt) {
-        this.logger.setMethod('getParameter',label,dflt)
+        Function.logger.setMethod('getParameter',label,dflt)
         try {
             if(this.parameters.hasOwnProperty(label)) {
                 const value = this.parameters[label]
-                this.logger.info('parameters[',label,'] =',value)
+                Function.logger.info('parameters[',label,'] =',value)
                 return value
             } else if (dflt === undefined) {
                 const response = Response.newWarning('parameters[',label,'] not set.')
-                this.logger.error(response.message)
+                Function.logger.error(response.message)
                 throw response
             } else {
-                this.logger.warn('parameters[',label,'] not set. Return default:',dflt)
+                Function.logger.warn('parameters[',label,'] not set. Return default:',dflt)
                 return dflt
             }
         } catch(error) {
-            this.logger.error(error)
+            Function.logger.error(error)
         }
         /*
         if (this.parameters[label]==undefined) {

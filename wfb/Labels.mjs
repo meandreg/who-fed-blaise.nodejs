@@ -20,10 +20,10 @@ export class Labels {
 	static ACTION_UNS="uns"
 
     static LOGLEVEL='loglevel'
-    static LOGLEVEL_NONE='NONE'
-    static LOGLEVEL_ERROR='ERROR'
-    static LOGLEVEL_WARNING='WARNING'
-    static LOGLEVEL_INFO='INFO'
-    static LOGLEVEL_DEBUG='DEBUG'
-    static LOGLEVEL_ALL='ALL'
+    //static LOGLEVEL_NONE='none'
+    static LOGLEVEL_ERROR='error'
+    static LOGLEVEL_WARNING='warning'
+    static LOGLEVEL_INFO='info'
+    static LOGLEVEL_DEBUG='debug'
+    static LOGLEVEL_ALL='silly'
 }

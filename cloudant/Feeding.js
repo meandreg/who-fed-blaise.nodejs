@@ -13,7 +13,7 @@ const { NotifyAPN } = require('./NotifyAPN.js');
 class Feeding {
 	static service = CloudantV1.newInstance({});
 
-	logger = new Logger(Labels.LOGLEVEL_WARNING,'Feeding')
+	static logger = new Logger(Labels.LOGLEVEL_WARNING,'Feeding')
 	database = Defaults.DATABASE
 	petname = Defaults.PETNAME
 	previous = Defaults.PETNAME
@@ -24,14 +24,14 @@ class Feeding {
 	//notification = RegisterNotifications({"action": Labels.ACTION_GET, "devicetoken": Labels.DEVICETOKEN})
 
 	constructor(fnctn) {
-		this.logger.setMethod('constructor')
+		Feeding.logger.setMethod('constructor')
 		try {
 			const loglevel = fnctn.getParameter(Labels.LOGLEVEL)
-			this.logger.setLevel(loglevel)
+			Feeding.logger.setLevel(loglevel)
 		} catch(error) {
-			this.logger.warn('Default logger used')
+			Feeding.logger.warn('Default logger used')
 		}
-		//this.logger.setLevelFromFunction(fnctn)
+		//Feeding.logger.setLevelFromFunction(fnctn)
 
 		try {
 			this.action = fnctn.getFolder(fnctn.folders.length-1)
@@ -57,7 +57,7 @@ class Feeding {
 				break
 			default:
 				const response = Response.newError("INVALID ACTION ",this.action)
-				this.logger.error(response.message)
+				Feeding.logger.error(response.message)
 				throw response
 		}
 	}
@@ -73,43 +73,43 @@ class Feeding {
 	}
 
 	getDocument(next) {
-		this.logger.setMethod('getDocument')
-		this.logger.info('Get document',this.database,'.',this.petname,'(',this.recordnumber,')');
+		Feeding.logger.setMethod('getDocument')
+		Feeding.logger.info('Get document',this.database,'.',this.petname,'(',this.recordnumber,')');
 	
 		return Feeding.service.getDocument({
 			db: this.database,
 			docId: this.petname
 		}).then(document => {
-			this.logger.debug('Got document',document);
+			Feeding.logger.debug('Got document',document);
 			this.data = document.result
-			this.logger.debug('Got data',this.data);
+			Feeding.logger.debug('Got data',this.data);
 			
 			var found = this.data[Labels.DEVICETOKENS].indexOf(this.devicetoken)
-			this.logger.debug('Device token index',found);
+			Feeding.logger.debug('Device token index',found);
 			if(found==-1) {
 				this.data[Labels.DEVICETOKENS].push(this.devicetoken)
-				this.logger.debug('Add device token to document');
+				Feeding.logger.debug('Add device token to document');
 			} else if(this.action==Labels.ACTION_GET) {
 				next = this.sort.bind(this)
-				this.logger.debug('No need to update device token list');
+				Feeding.logger.debug('No need to update device token list');
 			}
-			this.logger.debug('Execute ',next);
+			Feeding.logger.debug('Execute ',next);
 			return next()
    		}).catch(error => {
-			this.logger.error(error)
+			Feeding.logger.error(error)
     		return error
 		})
 	}
 
 	sort() {
-		this.logger.setMethod('sort()')
-		this.logger.debug('sort data',this.data)
+		Feeding.logger.setMethod('sort()')
+		Feeding.logger.debug('sort data',this.data)
 		
 		/*try {
 			let feeding = this
-			this.logger.debug('send to APN',feeding)
+			Feeding.logger.debug('send to APN',feeding)
 			//NotifyAPN.send(feeding)
-			this.logger.debug('sent to APN',feeding)
+			Feeding.logger.debug('sent to APN',feeding)
 		} catch(error) {
 			throw error
 		}*/
@@ -120,18 +120,18 @@ class Feeding {
 				return -r1.timestamp.localeCompare(r2.timestamp)})
 			this.data.records.splice(this.recordnumber)
 			delete this.data[Labels.DEVICETOKENS]
-			this.logger.debug('Sorted data',this.data)  
+			Feeding.logger.debug('Sorted data',this.data)  
 			return this.data
 		} catch(error) {
 			const response = Response.newError('Failed to sort:',error)
-			this.logger.error(response.message)
+			Feeding.logger.error(response.message)
 			throw response
 		}
 	}
 
 	postDocument() {
-		this.logger.setMethod('postDocument()')
-		this.logger.info("Post document: ",this.action,'TO',this.database+'.'+this.petname,'=',this.record);
+		Feeding.logger.setMethod('postDocument()')
+		Feeding.logger.info("Post document: ",this.action,'TO',this.database+'.'+this.petname,'=',this.record);
 
 		this.applyAction()
 	
@@ -139,7 +139,7 @@ class Feeding {
   			db: this.database,
   			document: this.data
 		}).then(response => {
-  			this.logger.info("Result: ",response.status);
+  			Feeding.logger.info("Result: ",response.status);
   			return this.sort()
 		}).catch(error => {
 			reject(Response.newError(logger,error));
@@ -147,16 +147,16 @@ class Feeding {
 	}
 
 	applyAction() {
-		this.logger.setMethod('applyAction')
-		this.logger.info('Apply action',this.action)
+		Feeding.logger.setMethod('applyAction')
+		Feeding.logger.info('Apply action',this.action)
 
 		switch(this.action) {
 			case Labels.ACTION_GET:
-				this.logger.debug('Do nothing')
+				Feeding.logger.debug('Do nothing')
 				break;
 			case Labels.ACTION_ADD:
 				this.data.records.unshift(this.record)
-				this.logger.info("Added record:",this.record)
+				Feeding.logger.info("Added record:",this.record)
 				break;
 			case Labels.ACTION_DEL:
 				for( let i=0; i<this.data.records.length; i++) {
@@ -164,12 +164,12 @@ class Feeding {
 						this.data.records.splice(i--,1)
 					}
 				}
-				this.logger.info('Deleted timestamp:',this.record.timestamp)
+				Feeding.logger.info('Deleted timestamp:',this.record.timestamp)
 				break;
 			default:
-				this.logger.warn('Unidentified action',this.action)
+				Feeding.logger.warn('Unidentified action',this.action)
 		}
-		this.logger.debug("Result:",this.data)
+		Feeding.logger.debug("Result:",this.data)
 	}
 }
 

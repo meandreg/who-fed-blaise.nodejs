@@ -83,6 +83,8 @@ CREATE TABLE IF NOT EXISTS tokens (
     CONSTRAINT fk_tokens_account_feeder FOREIGN KEY (account,feeder) REFERENCES accounts_feeders (account,feeder)
 );
 
-CREATE OR REPLACE USER wfb@localhost IDENTIFIED VIA unix_socket OR mysql_native_password USING 'invalid'; 
+# CREATE OR REPLACE USER wfb@localhost IDENTIFIED VIA unix_socket OR mysql_native_password USING 'invalid'; 
+CREATE OR REPLACE USER wfb@localhost IDENTIFIED VIA unix_socket ; 
+GRANT SELECT ON TABLE wfb.feeders TO wfb@localhost;
 GRANT INSERT, DELETE, SELECT ON TABLE wfb.feeds TO wfb@localhost;
 GRANT INSERT, DELETE, SELECT ON TABLE wfb.tokens TO wfb@localhost;

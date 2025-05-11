@@ -1,95 +1,101 @@
 import {Labels} from './Labels.mjs';
+//import SimpleNodeLogger from 'simple-node-logger';
+//const { createLogger, format, transports } = require('../');
+import  *  as  winston  from  'winston';
+import  'winston-daily-rotate-file';
+
 
 export class Logger {
-    
-    static LEVELS = [Labels.LOGLEVEL_NONE
-        ,Labels.LOGLEVEL_ERROR,Labels.LOGLEVEL_WARNING,Labels.LOGLEVEL_INFO,Labels.LOGLEVEL_DEBUG,Labels.LOGLEVEL_ALL]
 
-    static LEVEL_NONE=Logger.LEVELS.indexOf(Labels.LOGLEVEL_NONE)
-    static LEVEL_ERROR=Logger.LEVELS.indexOf(Labels.LOGLEVEL_ERROR)
-    static LEVEL_WARNING=Logger.LEVELS.indexOf(Labels.LOGLEVEL_WARNING)
-    static LEVEL_INFO=Logger.LEVELS.indexOf(Labels.LOGLEVEL_INFO)
-    static LEVEL_DEBUG=Logger.LEVELS.indexOf(Labels.LOGLEVEL_DEBUG)
-    static LEVEL_ALL=Logger.LEVELS.indexOf(Labels.LOGLEVEL_ALL)
-    
+    logger = undefined
     module = undefined
     method = undefined
-    level = Logger.LEVEL_ERROR
+    label = undefined
+    
+    //static level = process.env.WFB_LOGLEVEL || 'error'
+    static transports = Logger.initTransports()
 
-    constructor(level,module,method) {
-        //console.log("LOGGER "+name+".level = "+level)
-        this.setModule(module)
-        this.setMethod(method)
-        this.setLevel(level)
-        
-        //console.log("LOGGER "+name+".level = "+this.level)
+    static initTransports() {
+        const level = process.env.WFB_LOGLEVEL || 'error'
+        console.log('level = '+level)
+        switch(process.env.WFB_LOGTRANSPORT) {
+            case 'file':
+                return [new winston.transports.DailyRotateFile({
+                    level: level,
+                    filename: process.env.WFB_LOGFILE,
+                    datePattern: 'YYYY-MM-DD',
+                    zippedArchive: true,
+                    maxSize: '20m',
+                    maxFiles: '2d'
+                })]
+            default:
+                return [new winston.transports.Console({level: level})]
+        } 
+    }
+
+    constructor(_module_,_method_) {
+        //console.log('Logger.constructor('+_module_+','+_method_+')')
+        this.setLabel(_module_,_method_)
+        this.logger = winston.createLogger({
+            format: winston.format.combine(
+                //winston.format.colorize({ all: true }),
+                winston.format.timestamp({
+                  format: 'YYYY-MM-DD hh:mm:ss.SSS',
+                }),
+                winston.format((info) => {
+                    const {
+                        timestamp, level, message, ...meta
+                    } = info;
+                    const label = meta.label
+                    delete meta.label
+                    return {
+                        timestamp, label, level, message, ...meta
+                    };
+                })(),
+                //winston.format.json()
+                winston.format.prettyPrint()
+            ),
+            transports: Logger.transports
+          });
     }
     
-    setLevel(level) {
-        this.debug('set level to',level)
-        const index = Logger.LEVELS.indexOf(level)
-        if(index!=-1) this.level=index
+    static setLevel(level) {
+        Logger.transports.forEach((transport, index) => transport.level = level) 
     }
     
-    setLevelFromFunction(fnct) {
-        try {
-			const loglevel = fnct.getParameter(Labels.LOGLEVEL)
-			this.logger.setLevel(loglevel)
-		} catch(error) {
-			this.logger.debug('Default logger used')
-		}
+    static setDefaultLevel() {
+        Logger.setLevel(process.env.WFB_LOGLEVEL)
     }
-    
+
+    setLabel(module,method) {
+        //console.log('Logger.setLabel('+module+','+method+')')
+        if ( typeof module !== 'undefined' && module !== null ) {
+            this.module = module
+            this.label = this.module 
+            if ( typeof method !== 'undefined' && method !== null ) {
+                this.method = method
+                this.label = this.module + '.' + this.method
+            }
+        }
+        //console.log('label ='+this.label)
+    }
 
     setModule(module) {
-        if(module!=undefined) this.module = module
-        this.debug('set module to',module)
+        this.setLabel(module)
     }
     
-    setMethod(...parameters) {
-        //console.log(parameters)
-        this.method = parameters.shift()
-        //console.log(parameters)
-        if(this.level>=Logger.LEVEL_DEBUG) {
-            //console.log(parameters)
-            var comma = '('
-            var message = ''
-            if(parameters.length>0) {
-                parameters.forEach(element => {
-                    message = message + comma
-                    if(element===undefined) {
-                        message = message + 'undefined'
-                    } else if(typeof element === 'object') {
-                        message = message+JSON.stringify(element).replaceAll('"',"'")
-                    } else message = message+element
-                    comma = ','
-                })
-                message = message + ')'
-            }
-            this.debug(this.method,message)
-        }
+    setMethod(method) {
+        this.setLabel(this.module,method)
     }
     
     log(level,messages) {
-        const timestamp = new Date().toISOString()
-        try {
-            const message = Logger.concatenate(messages)
-            //console.log(timestamp+' '+Logger.LEVELS[level]+' '+message)
-            var name = '[]'
-            if(this.module!=undefined) {
-                if(this.method!=undefined) {
-                    name = '['+this.module+'.'+this.method+']'
-                } else {
-                    name = '['+this.module+']'
-                }
-            }
-            console.log(timestamp+' '+Logger.LEVELS[level]+' '+name+' '+message)
-        } catch(error) {
-            console.log(timestamp+' '+Logger.LEVELS[level]+' '+name+' '+error.message)
+        if(this.logger.levels[Logger.transports[0].level]>=this.logger.levels[level]) {
+            const message = this.concatenate(messages)
+            this.logger.log(level,message,{label: this.label})
         }
     }
 
-    static concatenate(messages) {
+    concatenate(messages) {
         var message = ""
         messages.forEach(element => {
             if(typeof element === 'object') {
@@ -101,18 +107,30 @@ export class Logger {
     }
 
     info(...messages) {
-        if(this.level>=Logger.LEVEL_INFO) this.log(Logger.LEVEL_INFO,messages)
+        this.log('info',messages)
     }
 
     warn(...messages) {
-        if(this.level>=Logger.LEVEL_WARNING) this.log(Logger.LEVEL_WARNING,messages)
+        this.log('warning',messages)
     }
 
     error(...messages) {
-        if(this.level>=Logger.LEVEL_ERROR) this.log(Logger.LEVEL_ERROR,messages)
+        this.log('error',messages)
     }
 
     debug(...messages) {
-        if(this.level>=Logger.LEVEL_DEBUG) this.log(Logger.LEVEL_DEBUG,messages)
+        this.log('debug',messages)
     }
 }
+/*
+Logger.setLevel('debug')
+var log1 = new Logger('TESTER')
+var log2 = new Logger('TESTER','METHOD2');
+log1.info("INFO MESSAGE 1")
+log1.error("ERROR MESSAGE 1")
+log1.debug('DEBUG MESSAGE')
+log2.info('INFO MESSAGE 2')
+Logger.setLevel('error')
+log1.info('INFO MESSAGE 3','tagadad',{toto: 'DDF'})
+log2.error("ERROR MESSAGE 1")
+*/

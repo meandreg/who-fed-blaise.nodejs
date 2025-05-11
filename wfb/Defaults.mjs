@@ -11,6 +11,6 @@ export class Defaults {
 	static APN_KEY = "WFB-APN_Y74W2Z3S2X.p8"
 	static APN_KEYID = "Y74W2Z3S2X"
 	static APN_TEAMID = "76RX94Q677"
-	static APN_PRODUCTION = true 
+	static APN_PRODUCTION = false 
 
 }

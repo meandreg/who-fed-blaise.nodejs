@@ -1,4 +1,4 @@
-import {Response} from './Response.mjs';
+import {Response} from '../wfb/Response.mjs';
 import * as http from 'node:http';
 
 //var http = require('http');
