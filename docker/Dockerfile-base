@@ -1,0 +1,29 @@
+FROM debian
+
+RUN apt-get update
+RUN apt-get -y install systemd
+RUN apt-get -y install nodejs
+RUN apt-get -y install npm
+RUN apt-get -y install mariadb-server
+
+#ENV MARIADB_HOME=/var/lib/mysql
+#WORKDIR ${MARIADB_HOME}
+#COPY wfbdb.sql .
+#COPY mariadb-docker.properties .
+#COPY mariadb.sh .
+#RUN chmod +x mariadb.sh
+
+ENV WFB_HOME=/usr/app
+ENV WFB_USER=wfb
+RUN useradd -r ${WFB_USER} --home-dir ${WFB_HOME} --create-home --shell /usr/bin/bash
+WORKDIR ${WFB_HOME}
+USER ${WFB_USER}
+
+RUN npm install mariadb --save
+RUN npm install apn --save
+RUN npm install winston --save
+RUN npm install winston-daily-rotate-file --save
+
+USER root
+
+CMD bash

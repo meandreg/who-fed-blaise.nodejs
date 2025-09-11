@@ -1,7 +1,3 @@
 {
-  "dependencies": {
-    "@ibm-cloud/cloudant": "^0.10.3",
-    "apn": "^2.2.0",
-    "mariadb": "^3.4.0"
-  }
-}
+    "type": "module"
+}  

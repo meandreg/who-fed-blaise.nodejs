@@ -17,7 +17,9 @@ export class Logger {
 
     static initTransports() {
         const level = process.env.WFB_LOGLEVEL || 'error'
-        console.log('level = '+level)
+        console.log('WFB_LOGLEVEL = '+level)
+        console.log('WFB_LOGTRANSPORT = '+process.env.WFB_LOGTRANSPORT)
+        
         switch(process.env.WFB_LOGTRANSPORT) {
             case 'file':
                 return [new winston.transports.DailyRotateFile({

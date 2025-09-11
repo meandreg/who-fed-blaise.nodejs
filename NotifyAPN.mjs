@@ -13,11 +13,11 @@ export class NotifyAPN {
 	
 	static provider = new apn.Provider({
 		token: {
-		  key: Defaults.APN_KEY,
-		  keyId: Defaults.APN_KEYID,
-		  teamId: Defaults.APN_TEAMID
+		  key: process.env.APN_KEY,
+		  keyId: process.env.APN_KEYID,
+		  teamId: process.env.APN_TEAMID
 		},
-		production: Defaults.APN_PRODUCTION
+		production: process.env.APN_PRODUCTION
 	  });
 	
 	constructor(feeding) {

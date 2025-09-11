@@ -3,24 +3,28 @@
 set -x
 timestamp=$(date "+%Y%m%dT%H%M%S")
 user="wfb"
-hostname="wfb"
+hostname="91.64.62.180"
+sshport=8022
 database="wfb"
-envfile="raspberry-wfb.env"
+sourcedir=".."
+#envfile="raspberry-wfb.env"
 sqlfile="wfbdb.sql"
+pidfile="wfb.pid"
+logfile="wfb.log"
 keyfile="$HOME/.ssh/id_ed25519.pub"
-wfbfiles="Defaults.mjs Feeding.mjs Function.mjs Labels.mjs Logger.mjs Response.mjs server.js package.json NotifyAPN.mjs WFB-APN_Y74W2Z3S2X.p8"
+wfbfiles="${sourcedir}/*.mjs ${sourcedir}/server.js ${sourcedir}/package.json *.properties ${sourcedir}/WFB-APN_Y74W2Z3S2X.p8 ${sourcedir}/wfb.sh ${sourcedir}/mariadb.sh"
 
 logsudoinstall="$0.sudoinstall.${timestamp}.log"
 
 # Executed locally
 
 function scpadmin() {
-    scp ${keyfile} ${sqlfile} $0 scp://${hostname}
+    scp ${keyfile} ${sourcedir}/${sqlfile} $0 scp://${hostname}:${sshport}
     sshadmin chmod +x $0
 }
 
 function sshadmin() {
-    ssh ${hostname} $*
+    ssh -p ${sshport} ${hostname} $*
 }
 
 function sshadminraspberry() {
@@ -30,16 +34,18 @@ function sshadminraspberry() {
 function sshinstall() {
     scpadmin
     sshadminraspberry sudoinstall 
+    sshadminraspberry sudouseradd
+    sshuserraspberry npminstall
     sshdeploy
 }
 
 function scpuser() {
-    scp $0 ${envfile} ${wfbfiles} scp://${user}@${hostname}
-    sshuser chmod +x $0 ${envfile}
+    scp $0 ${wfbfiles} scp://${user}@${hostname}:${sshport}
+    sshuser chmod +x $0 wfb.sh mariadb.sh
 }
 
 function sshuser() {
-    ssh ${user}@${hostname} $*
+    ssh -p ${sshport} ${user}@${hostname} $*
 }
 
 function sshuserraspberry() {
@@ -47,10 +53,8 @@ function sshuserraspberry() {
 }
 
 function sshdeploy() {
-    sshadminraspberry sudouseradd
     scpuser
-    sshuserraspberry npminstall
-    sshuserraspberry nodeserver
+    sshuserraspberry ./wfb.sh restart
 }
 
 # Executed from admin user
@@ -81,7 +85,7 @@ function sudouseradd() {
     sudo cp $(basename ${keyfile}) /home/${user}/.ssh/authorized_keys
     sudo chmod 600 /home/${user}/.ssh/authorized_keys
     sudo chown ${user}:${user} /home/${user}/.ssh/authorized_keys
-    sudo sed -i -e $'$a\\\n. ./'${envfile} /home/${user}/.bashrc
+    #sudo sed -i -e $'$a\\\n. ./'${envfile} /home/${user}/.bashrc
 }
 
 # Execute as wfb
@@ -93,10 +97,4 @@ function npminstall() {
     npm install winston-daily-rotate-file --save
 }
 
-function nodeserver() {
-    node server.js &
-    tail -f wfb*.log
-}
-
 $*
-

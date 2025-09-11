@@ -21,7 +21,7 @@ export class Feeding {
 		user: process.env.USER,
 		//password: password,
 		database: Defaults.DATABASE,
-		socketPath: process.env.WFB_SOCKETPATH,
+		socketPath: process.env.MARIADB_SOCKETPATH,
 		connectionLimit: 5
   	});
 

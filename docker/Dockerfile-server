@@ -1,0 +1,32 @@
+FROM wfb-base
+
+COPY Defaults.mjs .
+COPY Feeding.mjs .
+COPY Function.mjs .
+COPY Labels.mjs .
+COPY Logger.mjs .
+COPY Response.mjs .
+COPY server.js .
+COPY package.json .
+#COPY test.js .
+
+COPY wfbdb.sql .
+COPY docker/mariadb.properties .
+COPY mariadb.sh .
+
+COPY docker/wfb.properties .
+COPY docker/apn.properties .
+COPY wfb.sh .
+
+COPY NotifyAPN.mjs .
+COPY WFB-APN_Y74W2Z3S2X.p8 .
+
+COPY server.sh .
+
+EXPOSE 8080:8080
+
+RUN chmod +x *.sh
+CMD /bin/bash ./server.sh 
+# su wfb -c "./wfb.sh start"
+#CMD bash
+#CMD cd /var/lib/mysql & nohup /usr/sbin/mariadbd --user=mysql --socket=/var/lib/mysql/mysql.sock --pid-file=/var/lib/mysql/mysql.pid --init_file=/var/lib/mysql/wfbdb.sql
