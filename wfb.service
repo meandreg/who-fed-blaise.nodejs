@@ -1,16 +1,31 @@
 [Unit]
+<<<<<<< HEAD
 Description=who-fed-blaise
+=======
+Description=who-fed-blaise server
+>>>>>>> f1a2b487d52946f9e0a86f9cf1ef9b7433e4a7ec
 After=network.target
 
 [Service]
 Type=simple
 Restart=always
+<<<<<<< HEAD
 User=${wfbuser}
 WorkingDirectory=/home/${wfbuser}
 EnvironmentFile=/home/${wfbuser}/wfb.properties
 EnvironmentFile=/home/${wfbuser}/mariadb.properties
 EnvironmentFile=/home/${wfbuser}/apn.properties
 ExecStart=/usr/bin/node server.js
+=======
+User=wfb
+WorkingDirectory=/home/wfb
+ExecStart=node server.js
+ExecReload=/usr/sbin/sshd -t
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=process
+Restart=on-failure
+RestartPreventExitStatus=255
+>>>>>>> f1a2b487d52946f9e0a86f9cf1ef9b7433e4a7ec
 
 [Install]
 WantedBy=multi-user.target
