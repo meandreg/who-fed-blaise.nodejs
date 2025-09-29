@@ -1,0 +1,88 @@
+import {Response} from './Response.mjs';
+import {Labels} from './Labels.mjs';
+import {Logger} from './Logger.mjs';
+import {Function} from './Function.mjs';
+import {Feeding} from './Feeding.mjs';
+
+import * as HTTP from 'node:http';
+import * as HTTPS from 'node:https';
+import * as fs from 'fs';
+import * as URL from 'node:url';
+
+class WhoFedBlaise {
+
+	static logger = new Logger("WHO-FED-BLAISE")
+	/*
+	static options = {
+		key: fs.readFileSync('wfb-key.pem'), 
+		cert: fs.readFileSync('wfb-cert.pem')
+	}
+	*/
+	static end(data, response) {
+		WhoFedBlaise.logger.setMethod('end')
+		const message = JSON.stringify(data)
+		WhoFedBlaise.logger.info("Write data to response:",message)
+		response.write(message);	
+		WhoFedBlaise.logger.debug("End")
+		response.end();
+	}
+
+	static createServer() {
+		WhoFedBlaise.logger.setMethod('createServer')
+	
+		//HTTPS.createServer(WhoFedBlaise.options, function (request, response) {
+		HTTP.createServer(function (request, response) {
+
+			//var thread = null
+			var fnctn = null
+
+			try {
+				let body = [];
+				request
+  					.on('data', chunk => {
+    					body.push(chunk);
+  					})
+  					.on('end', () => {
+    					body = Buffer.concat(body).toString();
+						WhoFedBlaise.logger.debug('BODY as String =',body)
+						WhoFedBlaise.logger.debug('BODY length =',body.length)
+						try {
+							let jsonObject = JSON.parse(body)
+							WhoFedBlaise.logger.debug('BODY parsed =',jsonObject)
+							response.writeHead(200, {'Content-Type': 'application/json'});
+							if(request.url==='/favicon.ico') {
+								const error = Response.newError('Invalid url:',request.url)
+								WhoFedBlaise.logger.error(error.message)
+								throw error
+							}
+							WhoFedBlaise.logger.info('URL ',request.url)
+							fnctn = new Function(request.url,jsonObject)
+							WhoFedBlaise.logger.debug(fnctn.parameters)
+							const feeding = new Feeding(fnctn)
+							feeding.getFeeds().then((result) => {
+								WhoFedBlaise.end(result,response)
+							})
+						} catch(error) {
+							WhoFedBlaise.logger.error(error)
+							WhoFedBlaise.end(error,response)
+						}
+					});
+			} catch(error) {
+				WhoFedBlaise.logger.error(error)
+				WhoFedBlaise.end(error,response)
+			} finally {
+				Logger.setDefaultLevel()
+			}
+		}).listen(process.env.PORT);
+	}
+}
+
+console.log('WFB_PORT = '+process.env.WFB_PORT)
+console.log('WFB_LOGLEVEL = '+process.env.WFB_LOGLEVEL)
+console.log('WFB_LOGTRANSPORT = '+process.env.WFB_LOGTRANSPORT)
+console.log('MARIADB_USER = '+process.env.MARIADB_USER)
+console.log('MARIADB_HOME = '+process.env.MARIADB_HOME)
+console.log('MARIADB_SOCKETPATH = '+process.env.MARIADB_SOCKETPATH)
+console.log('MARIADB_PIDFILE = '+process.env.MARIADB_PIDFILE)
+WhoFedBlaise.createServer()
+
