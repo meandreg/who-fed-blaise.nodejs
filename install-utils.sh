@@ -1,5 +1,7 @@
 #!/bin/bash
 
+scriptlog=3
+
 function envsetting() {
     splitline
     propsfile=$1; shift
@@ -13,24 +15,24 @@ function envsetting() {
     debugfile "${propsfile}"
 }
 
-function wfbconfig() {
-    envsetting ${wfbprops} "wfbport" "loglevel" "logtransport"
-}
+#function wfbconfig() {
+#    envsetting ${wfbprops} "wfbport" "loglevel" "logtransport"
+#}
 
-function mariadbconfig() {
-    envsetting ${sqlddl} "wfbuser" "database"
-    envsetting ${sqlinit} "wfbuser" "database"
-    envsetting ${mariadbprops} "mariadbuser" "mariadbhome" "database"
-}
+#function mariadbconfig() {
+#    envsetting ${sqlddl} "wfbuser" "database"
+#    envsetting ${sqlinit} "wfbuser" "database"
+#    envsetting ${mariadbprops} "mariadbuser" "mariadbhome" "database"
+#}
 
-function apnconfig() {
-    [ "$environment" != "production" ] && apnproduction="false"
-    envsetting ${apnprops} "apnproduction"
-}
+#function apnconfig() {
+#    [ "$environment" != "production" ] && apnproduction="false"
+#    envsetting ${apnprops} "apnproduction"
+#}
 
-function testconfig() {
-    envsetting ${testprops} "hostname" "wfbport"
-}
+#function testconfig() {
+#    envsetting ${testprops} "hostname" "wfbport"
+#}
 
 function log() {
     [ ${scriptlog} -ge 0 ] && echo -e "${script} : $*"
@@ -63,3 +65,5 @@ function debugfile() {
         echo -e "\t$line"
     done
 }
+
+info "utils.sh executed"

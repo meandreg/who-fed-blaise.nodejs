@@ -1,10 +1,10 @@
+#!/bin/bash
 set -x
 pidfile="wfb.pid"
 logfile="wfb.log"
 
 function start() {
     echo "S T A R T   N O D E   S E R V E R"
-<<<<<<< HEAD
     . <(sed '/^#/d' *.properties | sed 's/^/export /')
     echo $(env | egrep 'MARIADB|APN|WFB')
     node server.js 1>${logfile} 2>&1 &
@@ -12,14 +12,6 @@ function start() {
     echo $pid >${pidfile}
     sleep 5
     tail --pid=$pid -f ${logfile}
-=======
-    . <(sed '/êxport/!s/^/export /' *.properties)
-    node server.js 2>&1 1>${logfile} &
-    pid=$!
-    echo $pid >${pidfile}
-    sleep 5
-    tail --pid=$pid -f ${logfile} &
->>>>>>> f1a2b487d52946f9e0a86f9cf1ef9b7433e4a7ec
 }
 
 function stop() {

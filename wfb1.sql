@@ -1,7 +1,6 @@
+CREATE DATABASE IF NOT EXISTS wfb;
 
-CREATE DATABASE IF NOT EXISTS wfbtst;
-
-USE wfbtst;
+USE wfb;
 
 CREATE TABLE IF NOT EXISTS feeders (
     email VARCHAR(64) NOT NULL PRIMARY KEY,
@@ -53,8 +52,7 @@ CREATE TABLE IF NOT EXISTS tokens (
     CONSTRAINT fk_tokens_account_feeder FOREIGN KEY (account,feeder) REFERENCES accounts_feeders (account,feeder)
 );
 
-# CREATE OR REPLACE USER wfb@localhost IDENTIFIED VIA unix_socket OR mysql_native_password USING 'invalid'; 
-CREATE OR REPLACE USER tst@localhost IDENTIFIED VIA unix_socket ; 
-GRANT SELECT ON TABLE wfbtst.feeders TO tst@localhost;
-GRANT INSERT, DELETE, SELECT ON TABLE wfbtst.feeds TO tst@localhost;
-GRANT INSERT, DELETE, SELECT ON TABLE wfbtst.tokens TO tst@localhost;
+CREATE OR REPLACE USER wfb@localhost IDENTIFIED VIA unix_socket ; 
+GRANT SELECT ON TABLE wfb.feeders TO wfb@localhost;
+GRANT INSERT, DELETE, SELECT ON TABLE wfb.feeds TO wfb@localhost;
+GRANT INSERT, DELETE, SELECT ON TABLE wfb.tokens TO wfb@localhost;

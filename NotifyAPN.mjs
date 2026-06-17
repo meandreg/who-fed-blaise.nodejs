@@ -17,7 +17,8 @@ export class NotifyAPN {
 		  keyId: process.env.APN_KEYID,
 		  teamId: process.env.APN_TEAMID
 		},
-		production: process.env.APN_PRODUCTION
+		production: process.env.APN_PRODUCTION,
+		address: process.env.APN_ADDRESS
 	  });
 	
 	constructor(feeding) {
@@ -32,38 +33,45 @@ export class NotifyAPN {
 		NotifyAPN.logger.debug('notification:',this.notification)
 	}
 
-	static async send(feeding) {
+	/*static async send(feeding) {
 		NotifyAPN.logger.setMethod('send',feeding)
 
-		if(feeding[Labels.ACTION]===Labels.ACTION_ADD) {
-			try {
-				var notifyAPN = new NotifyAPN(feeding)
-				notifyAPN.send()
-				//await notifyAPN.send()
-			} catch(error) {
-				NotifyAPN.logger.error("SEND ERROR : ",error)
-			}
-		} else {
-			NotifyAPN.logger.debug('action is',feeding[Labels.ACTION])
+		try {
+			var notifyAPN = new NotifyAPN(feeding)
+			notifyAPN.send()
+			//await notifyAPN.send()
+		} catch(error) {
+			NotifyAPN.logger.error("SEND ERROR : ",error)			}
 		}
-	}
+	}*/
 
 	
-	async send() {
+	static async send(pet,feeds,tokens) {
 		NotifyAPN.logger.setMethod("send");
-		NotifyAPN.logger.debug('Send notification to account',this.feeding.account);
+		NotifyAPN.logger.debug('Send notifications');
 		try {
-			NotifyAPN.logger.debug('get tokens');
-			const rows = await Feeding.POOL.query("SELECT token FROM tokens WHERE account=?",
-				[this.feeding.account]);
-			NotifyAPN.logger.debug('ROWS',':',rows);
-			let tokens = []
-			rows.forEach((value, index, array) => {					
-				NotifyAPN.logger.debug('ADD TO TOKENS',value.token);
-				tokens.push(value.token); 
+			var payload = {id: pet.id}
+			NotifyAPN.logger.debug('payload: ',payload)
+			var notification = new apn.Notification({
+				alert:{}, 
+				badge: 1, 
+				sound: "chime.caf", 
+				topic: "eu.meandre.who-fed-blaise"
 			});
-			NotifyAPN.logger.debug('TOKENS',':',tokens);
-			const response = await NotifyAPN.provider.send(this.notification, tokens);
+			notification.title = pet.name+" has been fed"
+			notification.body = `${pet.name} has been fed by ${pet.alias} at ${feeds[0].timestamp} with ${feeds[0].portion} 
+			portion.`;
+			notification.payload = payload
+			NotifyAPN.logger.info('notification:',notification)
+
+			var devices = []
+			tokens.forEach((value, index, array) => {					
+				NotifyAPN.logger.debug('ADD TO TOKENS',value.token);
+				devices.push(value.token); 
+			});
+			NotifyAPN.logger.debug('DEVICES',':',devices);
+			NotifyAPN.logger.debug('PROVIDER',':',NotifyAPN.provider);
+			const response = await NotifyAPN.provider.send(notification, devices);
 			NotifyAPN.logger.debug('NOTIFICATION RESPONSE',response);
 			NotifyAPN.logger.debug('NOTIFICATION SUCESSFULLY SENT TO',response.sent);
 			NotifyAPN.logger.warn('NOTIFICATION FAILED FOR',response.failed);

@@ -1,0 +1,15 @@
+ARG environment
+FROM wfb-base:${environment}
+
+#RUN pwd && ls *
+COPY . /usr/app
+RUN chmod +r /usr/app/*
+RUN ls -l /usr/app
+
+ARG wfbport
+EXPOSE ${wfbport}:${wfbport}
+
+RUN chmod +x *.sh
+ARG wfbuser
+ENV wfbuser=${wfbuser}
+CMD /bin/bash ./server.sh

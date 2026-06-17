@@ -3,33 +3,30 @@ import {Response} from './Response.mjs';
 import {Labels} from './Labels.mjs';
 import {Logger} from './Logger.mjs';
 import {Defaults} from './Defaults.mjs';
+import {Database} from './database.mjs';
 
 import * as mariadb from 'mariadb';
-//import * as log from 'simple-node-logger';
 import { NotifyAPN } from './NotifyAPN.mjs';
-
-//const { mariadb } = require('mariadb');
-//const { NotifyAPN } = require('./NotifyAPN.js');
 
 export class Feeding {
 
 	static logger = new Logger('Feeding')
 
-	static POOL = mariadb.createPool({
-		host: 'localhost', 
-		//port: 3306,
-		user: process.env.USER,
-		//password: password,
-		database: Defaults.DATABASE,
-		socketPath: process.env.MARIADB_SOCKETPATH,
+	/*static POOL = mariadb.createPool({
+		host: process.env.MARIADB_HOST, 
+		port: process.env.MARIADB_PORT,
+		user: process.env.MARIADB_USER,
+		password: process.env.MARIADB_PASSWORD,
+		database: process.env.MARIADB_DATABASE,
 		connectionLimit: 5
-  	});
+  	})*/
 
-	database = Defaults.DATABASE
+	fnctn = null
+	version = Defaults.VERSION
+	role = Labels.ROLE_NONE
 	account = Defaults.ACCOUNT
 	feeder = Defaults.ACCOUNT
-	petname = Defaults.PETNAME
-	previous = Defaults.PETNAME
+	pet = Defaults.PET
 	devicetoken = ""
 	recordnumber = parseFloat(Defaults.RECORDNUMBER)
 	record = {"portion": parseFloat(Defaults.PORTION)}
@@ -37,87 +34,256 @@ export class Feeding {
 	connection = null
 
 	constructor(fnctn) {
+
 		Feeding.logger.setMethod('constructor')
 
+		this.fnctn = fnctn
+
+		try {
+			this.version = fnctn.getParameter(Labels.VERSION,Defaults.VERSION)
+		} catch(error) {
+			throw error
+		}
+
+		try {
+			this.feeder = fnctn.getParameter(Labels.FEEDER,Defaults.FEEDER)
+		} catch(error) {
+			throw error
+		}
+		
 		try {
 			this.action = fnctn.getParameter(Labels.ACTION)
 		} catch(error) {
 			throw error
 		}
-		
-		//this.connection;
-		this.database = fnctn.getParameter(Labels.DATABASE,Defaults.DATABASE)
-		this.account = fnctn.getParameter(Labels.ACCOUNT,Defaults.ACCOUNT)
-		this.feeder = fnctn.getParameter(Labels.FEEDER,Defaults.ACCOUNT)
-		this.petname = fnctn.getParameter(Labels.PETNAME,Defaults.PETNAME)
-		this.recordnumber = parseFloat(fnctn.getParameter(Labels.RECORDNUMBER,Defaults.RECORDNUMBER))
-		this.devicetoken = fnctn.getParameter(Labels.DEVICETOKEN)
-
-		switch(this.action) {
-			case Labels.ACTION_GET:
-				break
-			case Labels.ACTION_ADD:
-				this.timestamp=fnctn.getParameter(Labels.TIMESTAMP)
-				this.portion=parseFloat(fnctn.getParameter(Labels.PORTION,Defaults.PORTION))
-				break
-			case Labels.ACTION_DEL:
-				this.timestamp=fnctn.getParameter(Labels.TIMESTAMP)
-				break
-			default:
-				const response = Response.newError("INVALID ACTION ",this.action)
-				Feeding.logger.error(response.message)
-				throw response
+				
+		try {
+			this.devicetoken = fnctn.getParameter(Labels.DEVICETOKEN)
+		} catch(error) {
+			throw error
 		}
+				
+		this.recordnumber = fnctn.getParameter(Labels.RECORDNUMBER,Defaults.RECORDNUMBER)
 	}
 
-	static newInstance(fnctn) {
+	async execute() {
 		try {
-			const object = new Feeding(fnctn)
-			return object.getFeeds()
+			if (this.version==Defaults.VERSION) {
+				switch(this.action) {
+					case Labels.ACTION_V1GETFEEDERACCOUNTS:
+						return this.v1GetFeederAccounts()
+						break
+					case Labels.ACTION_V1GETACCOUNTPETS:
+						return this.v1GetAccountPets()
+						break
+					case Labels.ACTION_V1ADDFEED:
+						return this.v1AddFeed()
+						break
+					case Labels.ACTION_V1DELFEED:
+						return this.v1DelFeed()
+						break
+					case Labels.ACTION_V1GETFEEDS:
+						return this.v1GetFeeds()
+						break
+					default:
+						const response = Feeding.newError(this.action, this.devicetoken, this.feeder, "INVALID V1 ACTION")
+						Feeding.logger.error(response.message)
+						return response
+				}
+			} else {
+				switch(this.action) {
+					case Labels.ACTION_GETFEEDERPETS:
+						return this.getFeederPets()
+						break
+					case Labels.ACTION_GETUPDATEDPET:
+						return this.getUpdatedPet()
+						break
+					case Labels.ACTION_ADDFEEDINGRECORD:
+						return this.addFeed()
+						break
+					case Labels.ACTION_DELFEEDINGRECORD:
+						return this.deleteFeed()
+						break
+					case Labels.ACTION_GETFEEDINGRECORDS:
+						return this.getFeeds()
+						break
+					default:
+						const response = Feeding.newError(this.action, this.devicetoken, this.feeder, "INVALID ACTION")
+						Feeding.logger.error(response.message)
+						return response
+				}
+			}
 		} catch(error) {
 			throw error
 		}
 	}
 
-	async getFeeds() {
-		Feeding.logger.setMethod('getFeeds')
-		Feeding.logger.info(this.action,'feeds from',this.database,'/',this.account,'/',this.feeder,'/',this.petname,'(',this.recordnumber,')');
-
+	returnFeeds(action, devicetoken, feeder, label, rows) {
+		Feeding.logger.setMethod('returnFeeds')
   		try {
-			/*this.connection = Feeding.POOL.
-			await mariadb.createConnection({
-				host: 'localhost', 
-				//port: 3306,
-				user:'wfb',
-				//password: 'who-fed-blaise',
-				database: Defaults.DATABASE,
-				socketPath: '/var/lib/mysql/mysql.sock',
-			});*/
-			//Feeding.logger.debug('connected to database : ',this.connection)
-
-			switch(this.action) {
-				case Labels.ACTION_GET:
-					if(this.devicetoken != "") {
-						await this.insertToken()
-					}
-					break
-				case Labels.ACTION_ADD:
-					await this.addFeed()
-					break
-				case Labels.ACTION_DEL:
-					await this.deleteFeed()
-					break
-			}
-			const rows = await Feeding.POOL.query(
-				"SELECT date_format(feeds.timestamp,'%Y-%m-%dT%H:%i:%sZ') AS 'timestamp',feeds.feeder as 'feeder',feeds.quantity AS 'portion',feeders.feeder as 'alias' FROM feeds, feeders WHERE feeds.account=? AND feeds.pet=? AND feeds.feeder=feeders.email ORDER BY feeds.timestamp DESC LIMIT ?",
-				[this.account,this.petname,this.recordnumber]);
-			Feeding.logger.debug('ROWS : ',rows);
-			const data = {"records": rows};
-			Feeding.logger.debug('DATA : ',data);
-			return data;
+			var response = Feeding.newSuccess(action ,devicetoken, feeder, 'Success')
+			const pets=rows[0]
+			console.log(pets)
+			Feeding.logger.debug('PETS : ',pets);
+			const pet=pets[0]
+			Feeding.logger.debug('PET : ',pet);
+			Feeding.logger.debug('FEEDS : ',rows[1]);
+			response.data[Labels.PET] = {"feeder": pet.feeder, "alias": pet.alias, "role": pet.role, "id": pet.id, "name": pet.name, "account": pet.account, "race": pet.race, "type": pet.type}
+			//response.data.pet[Labels.FEEDINGRECORDS] = rows[1]
+			response.data.pet[label] = rows[1]
+			if (rows.length>2) {
+				if (rows[2].length>0) {
+					const tokens=rows[2]
+					NotifyAPN.send(pet,rows[1],tokens);
+				}
+			} 
+			return response;
 		} catch (err) {
 			//console.log(err)
 			const response = Response.newError(err)
+			Feeding.logger.error(response.message)
+			return response
+  		} finally {
+			Feeding.logger.debug("finally")
+  		}
+	}
+
+	v1ReturnFeeds(action, devicetoken, feeder, label, rows) {
+		Feeding.logger.setMethod('v1ReturnFeeds')
+  		try {
+			const response = {"records": rows[1]}
+			Feeding.logger.debug('response : ',response);
+			if (rows.length>2) {
+				const pets=rows[0]
+				Feeding.logger.debug('PETS : ',pets);
+				const pet=pets[0]
+				Feeding.logger.debug('PET : ',pet);
+				if (rows[2].length>0) {
+					const tokens=rows[2]
+					NotifyAPN.send(pet, rows[1], tokens);
+				}
+			} 
+			return response;
+		} catch (err) {
+			const response = Response.newError(err)
+			Feeding.logger.error(response.message)
+			return response
+  		} finally {
+			Feeding.logger.debug("finally")
+  		}
+	}
+
+	async getFeeds() {
+		Feeding.logger.setMethod('getFeeds')
+  		try {
+			const pet=this.fnctn.getParameter(Labels.PET)
+			const sql = "CALL getfeeds(?,?,?,?)"
+			const parameters = [this.devicetoken, this.feeder, pet, this.recordnumber]
+			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql, parameters, Labels.FEEDINGRECORDS, this.returnFeeds)
+		} catch (err) {
+			const response = Response.newError(err)
+			Feeding.logger.error(response.message)
+			return response
+  		} finally {
+			Feeding.logger.debug("finally")
+  		}
+	}
+
+	async v1GetFeeds() {
+		Feeding.logger.setMethod('v1GetFeeds')
+  		try {
+			const account=this.fnctn.getParameter(Labels.ACCOUNT)
+			const pet=this.fnctn.getParameter(Labels.PET)
+			const sql = "CALL v1getfeeds(?,?,?,?,?)"
+			const parameters = [this.devicetoken, account, this.feeder, pet, this.recordnumber]
+			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql ,parameters ,this.v1ReturnFeeds)
+		} catch (err) {
+			const response = Response.newError(err)
+			Feeding.logger.error(response.message)
+			return response
+  		} finally {
+			Feeding.logger.debug("finally")
+  		}
+	}
+	
+	async addFeed() {
+		Feeding.logger.setMethod('addFeed')
+  		try {
+			const pet = this.fnctn.getParameter(Labels.PET)
+			const portion=parseFloat(this.fnctn.getParameter(Labels.PORTION,Defaults.PORTION))
+			const timestamp=this.fnctn.getParameter(Labels.TIMESTAMP).substring(0,19)
+			const sql = "CALL addfeed(?,?,?,?,?,?)"
+			const parameters = [this.devicetoken, this.feeder ,pet ,timestamp ,portion ,this.recordnumber]
+			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql, parameters, Labels.V1FEEDS, this.returnFeeds)
+		} catch (err) {
+			const response = Response.newError(err)
+			Feeding.logger.error(response.message)
+			return response
+  		} finally {
+			Feeding.logger.debug("finally")
+  		}
+	}
+	
+	async v1AddFeed() {
+		Feeding.logger.setMethod('v1AddFeed')
+  		try {
+			const account = this.fnctn.getParameter(Labels.ACCOUNT)
+			const pet = this.fnctn.getParameter(Labels.PET)
+			const portion=parseFloat(this.fnctn.getParameter(Labels.PORTION,Defaults.PORTION))
+			const timestamp=this.fnctn.getParameter(Labels.TIMESTAMP).substring(0,19)
+			const sql = "CALL v1addfeed(?,?,?,?,?,?,?)"
+			const parameters = [this.devicetoken, account, this.feeder, pet, timestamp, portion, this.recordnumber]
+			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql, parameters, Labels.V1FEEDS, this.v1ReturnFeeds)
+		} catch (err) {
+			const response = Response.newError(err)
+			Feeding.logger.error(response.message)
+			return response
+  		} finally {
+			Feeding.logger.debug("finally")
+  		}
+	}
+
+	async deleteFeed() {
+		Feeding.logger.setMethod('addFeed')
+  		try {
+			const pet = this.fnctn.getParameter(Labels.PET)
+			const timestamp=this.fnctn.getParameter(Labels.TIMESTAMP).substring(0,19)
+			const sql = "CALL delfeed(?,?,?,?,?)"
+			const parameters = [this.devicetoken, this.feeder, pet, timestamp, this.recordnumber]
+			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql, parameters, Labels.FEEDINGRECORDS, this.returnFeeds)
+		} catch (err) {
+			const response = Response.newError(err)
+			Feeding.logger.error(response.message)
+			return response
+  		} finally {
+			Feeding.logger.debug("finally")
+  		}
+	}
+
+	async v1DelFeed() {
+		Feeding.logger.setMethod('addFeed')
+  		try {
+			const account = this.fnctn.getParameter(Labels.ACCOUNT)
+			const pet = this.fnctn.getParameter(Labels.PET)
+			const timestamp=this.fnctn.getParameter(Labels.TIMESTAMP).substring(0,19)
+			const sql = "CALL v1delfeed(?,?,?,?,?,?)"
+			const parameters = [this.devicetoken, account, this.feeder, pet, timestamp, this.recordnumber]
+			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql, parameters, Labels.V1FEEDS, this.v1ReturnFeeds)
+		} catch (err) {
+			const response = Response.newError(err)
+			Feeding.logger.error(response.message)
+			return response
+  		} finally {
+			Feeding.logger.debug("finally")
+  		}
+	}
+
+	async getFeederPets() {
+		Feeding.logger.setMethod('getFeederPets')
+  		try {
+			return await this.executeSql(this.action, this.devicetoken, this.feeder,'call getfeederpets(?)',[this.feeder],Labels.FEEDERPETS, this.returnResponse)
+		} catch (err) {
+			const response = Feeding.newError(err)
 			Feeding.logger.error(response.message)
 			return response
   		} finally {
@@ -126,64 +292,128 @@ export class Feeding {
   		}
 	}
 
-	async addFeed() {
-		Feeding.logger.setMethod('addFeed')
-		Feeding.logger.debug('ADD FEED OF ACCOUNT',this.account,'PET', this.petname,'TIMESTAMP', this.timestamp,'FEEDER',this.feeder)
-		await Feeding.POOL.batch(
-			"INSERT INTO feeds (pet,account,timestamp,feeder,quantity) value (?, ?, ?, ?, ?)",
-			[this.petname, this.account,this.timestamp,this.feeder,this.portion])
-		await NotifyAPN.send(this)
+	/*returnFeederPets(action,devicetoken,feeder,rows) {
+		Feeding.logger.setMethod('returnFeederPets')
+		var response=Feeding.newSuccess(action,devicetoken,feeder,"Success")
+		Feeding.logger.debug(response)
+		response.data[Labels.FEEDERPETS] = rows[0];
+		Feeding.logger.debug('RESPONSE : ',response);
+		return response;
+	}*/
+	
+	// V1 GET FEEDER ACCOUNTS
+
+	async v1GetFeederAccounts() {
+		Feeding.logger.setMethod('v1GetFeederAccounts')
+  		try {
+			const sql = "CALL v1getfeederaccounts(?)"
+			const parameters = [this.feeder]
+			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql, parameters, Labels.V1FEEDERACCOUNTS, this.returnResponse)
+		} catch (err) {
+			const response = Feeding.newError(err)
+			Feeding.logger.error(response.message)
+			return response
+  		} finally {
+			//this.connection.close()
+			Feeding.logger.debug("finally")
+  		}
 	}
 
-	async deleteFeed() {
-		Feeding.logger.setMethod('deleteFeed')
+	// V1 GET ACCOUNT PETS
 
-		if(Feeding.logger.level==Logger.LEVEL_DEBUG) {
-			Feeding.logger.debug('GET FEEDS OF ACCOUNT',this.account,'PET', this.petname,'TIMESTAMP', this.timestamp)
-			const r1 = await Feeding.POOL.query(
-				"SELECT account,pet,date_format(timestamp,'%Y-%m-%dT%H:%i:%s.%f %Z') AS 'dateformat',feeder FROM feeds"
-				+" WHERE account=? AND pet=? ORDER BY timestamp DESC LIMIT ?",
-				[this.account,this.petname,this.recordnumber]);	
-			Feeding.logger.debug('TOP',this.recordnumber,'ROWS : ',r1);
-			Feeding.logger.debug('GET FEED TO DELETE : ACCOUNT',this.account,'PET', this.petname,'TIMESTAMP', this.timestamp)
-			const r2 = await Feeding.POOL.query(
-				"SELECT account,pet,date_format(timestamp,'%Y-%m-%dT%H:%i:%s.%f %Z') AS 'dateformat',feeder FROM feeds"
-				+" WHERE account=? AND pet=? AND date_format(timestamp,'%Y-%m-%dT%H:%i:%s')=?",
-				[this.account,this.petname,this.timestamp]);	
-			Feeding.logger.debug('RETURNE ROW : ',r2);
-		}
-
-		Feeding.logger.debug('DEL FEED OF ACCOUNT',this.account,'PET', this.petname,'TIMESTAMP', this.timestamp)
-		await Feeding.POOL.batch(
-			"DELETE FROM feeds WHERE account=? AND pet=? AND date_format(timestamp,'%Y-%m-%dT%H:%i:%s')=?",
-			[this.account, this.petname, this.timestamp]);
+	async v1GetAccountPets() {
+		Feeding.logger.setMethod('v1GetAccountPets')
+  		try {
+			const account = this.fnctn.getParameter(Labels.ACCOUNT)
+			const sql = "CALL v1getaccountpets(?)"
+			const parameters = [account]
+			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql, parameters, Labels.V1ACCOUNTPETS, this.returnResponse)
+		} catch (err) {
+			const response = Feeding.newError(err)
+			Feeding.logger.error(response.message)
+			return response
+  		} finally {
+			//this.connection.close()
+			Feeding.logger.debug("finally")
+  		}
 	}
 
-	async insertToken() {
-		Feeding.logger.setMethod('insertToken()')
-		Feeding.logger.info('ADD TOKEN TO',this.database,'/',this.account,'/',this.feeder,'/',this.petname);
-		Feeding.logger.debug('DEVICE TOKEN IS',this.devicetoken);
+	/*returnV1GetAccounts(action,devicetoken,feeder,rows) {
+		Feeding.logger.setMethod('v1ReturnFeederPets')
+		var response=Feeding.newSuccess(action,devicetoken,feeder,"Success")
+		Feeding.logger.debug(response)
+		response.data[Labels.FEEDERACCOUNTS] = rows[0];
+		Feeding.logger.debug('RESPONSE : ',response);
+		return response;
+	}*/
 
-		const q1 = await Feeding.POOL.query(
-			"SELECT COUNT(token) AS 'count' FROM tokens WHERE token=? AND account=? AND pet=? AND feeder=?",
-			[this.devicetoken,this.account,this.petname,this.feeder])
-		Feeding.logger.debug('TOKEN FOUND FOR',this.database,'/',this.account,'/',this.feeder,'/',this.petname,':',q1[0].count)
-		if(q1[0].count==0) {
-			Feeding.logger.debug('ADD TOKEN',this.database+'/',this.account,'/',this.feeder,'/'+this.petname)
-			await Feeding.POOL.batch(
-				"INSERT INTO tokens (account,feeder,pet,token) value (?, ?, ?, ?)",
-				[this.account,this.feeder,this.petname,this.devicetoken])
+	// GET UPDATED PET
+
+	async getUpdatedPet() {
+		Feeding.logger.setMethod('getUpdatedPet')
+		try {
+			const rows = await Database.pool.query('select getupdatedpet(?) as pet',[this.devicetoken])
+			console.log(rows)
+			var response=Feeding.newSuccess(this.action, this.devicetoken, this.feeder, "Success")
+			Feeding.logger.debug(response)
+			response.data[Labels.UPDATEDPET] = rows[0]
+			Feeding.logger.debug('RESPONSE : ',response)
+			return response;
+		} catch (err) {
+			throw err
+  		} finally {
+			Feeding.logger.debug("finally")
+  		}
+	}
+
+	async executeSql(action, devicetoken, feeder, sql, parameters, label, callback) {
+		Feeding.logger.setMethod('executeSql')
+		Feeding.logger.debug(parameters,'->',sql);
+  		try {
+			const rows = await Database.pool.query(sql,parameters);
+			console.log(rows)
+			return callback(action, devicetoken, feeder, label, rows);
+		} catch (err) {
+			throw err
+  		} finally {
+			Feeding.logger.debug("finally")
+  		}
+	}
+
+	returnResponse(action, devicetoken, feeder, label, rows) {
+		Feeding.logger.setMethod('v1ReturnFeederPets')
+		var response=Feeding.newSuccess(action,devicetoken,feeder,"Success")
+		Feeding.logger.debug(response)
+		response.data[label] = rows[0];
+		Feeding.logger.debug('RESPONSE : ',response);
+		return response;
+	}
+
+	static getResponseHeader(action, devicetoken, feeder) {
+		var header = {action: action, devicetoken: devicetoken}
+		if(feeder!=Defaults.FEEDER) {
+			header[Labels.FEEDER] = feeder
 		} 
-		const q2 = await Feeding.POOL.query(
-			"SELECT COUNT(token) AS 'count' FROM tokens WHERE token=? AND account<>?",
-			[this.devicetoken,this.account])
-		Feeding.logger.debug('TOKEN FOUND OUTSIDE',this.database,'/',this.account,':',q2[0].count)
-		if(q2[0].count>0) {
-			Feeding.logger.debug('DELETE TOKEN',this.database,'/ NOT',this.account)
-			await Feeding.POOL.batch(
-				"DELETE FROM tokens WHERE token=? AND account<>?",
-				[this.token,this.account])
-		}
+		Feeding.logger.debug(header)
+		return header
+	}
+
+	static newSuccess(action, devicetoken, feeder, ...messages) {
+		var response = Response.newSuccess(messages)
+		response.data = Feeding.getResponseHeader(action, devicetoken, feeder)
+		return response
+	}
+
+	static newWarning(action, devicetoken, feeder, ...messages) {
+		var response = Response.newWarning(messages)
+		response.data = Feeding.getResponseHeader(action, devicetoken, feeder)
+		return response
+	}
+
+	static newError(action, devicetoken, feeder, ...messages) {
+		var response = Response.newError(messages)
+		response.data = Feeding.getResponseHeader(action, devicetoken, feeder)
+		return response
 	}
 
 }

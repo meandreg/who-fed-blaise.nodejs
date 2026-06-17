@@ -1,4 +1,5 @@
 set -x
+echo wfbuser=$wfbuser
 ./mariadb.sh start 
 sleep 5
-su wfb -c "./wfb.sh start"
+su ${wfbuser} -c "./wfb.sh start"

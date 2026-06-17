@@ -1,12 +1,14 @@
-<<<<<<< HEAD
-#!/bin/zsh
-set -x
+#!/bin/bash
+#set -x
 
-command=get
+action=getfeedingrecords
 hostname=wfb
-port=80
+wfbport=80
 timestamp=$(date +%Y-%m-%dT%H:%M:%S)
 portion=1
+recordnumber=3
+version=2
+token=TEST_DEVICE_TOKEN
 
 . ./test.properties
 
@@ -16,13 +18,13 @@ function readparameters() {
         param=$1
         shift
         case $param in
-            "-a"|"--account")
+            "-a"|"--action")
+                action=$1; shift
+                echo "Action = $action"
+                ;;
+            "--account")
                 account=$1; shift
                 echo "Account = $account"
-                ;;
-            "-c"|"--command")
-                command=$1; shift
-                echo "Command = $command"
                 ;;
             "-f"|"--feeder")
                 feeder=$1; shift
@@ -32,26 +34,34 @@ function readparameters() {
                 hostname=$1; shift
                 echo "Hostname = $hostname"
                 ;;
-             "-p"|"--port")
-                port=$1; shift
-                echo "Port = $port"
+             "--port")
+                wfbport=$1; shift
+                echo "Port = $wfbport"
                 ;; 
-             "-n"|"--name")
-                name=$1; shift
-                echo "Name = $name"
+             "-p"|"--pet")
+                pet=$1; shift
+                echo "Pet = $pet"
                 ;; 
             "--set")
                 set=$1; shift
                 echo $*
                 set $set
                 ;; 
+            "-r"|"--recordnumber")
+                recordnumber=$1; shift
+                echo "Record number = $recordnumber"
+                ;; 
             "--token")
                 token=$1; shift
                 echo "token = $token"
                 ;; 
-            "-t/--timestamp")
+            "-t"|"--timestamp")
                 timestamp=$1; shift
                 echo "timestamp = $timestamp"
+                ;;
+            "-v"|"--version")
+                version=$1; shift
+                echo "version = $version"
                 ;; 
             *)
                 usage
@@ -60,21 +70,35 @@ function readparameters() {
         esac
     done
 
-    payload="\"account\":\"${account}\",\"feeder\":\"${feeder}\",\"petname\":\"${name}\",\"devicetoken\":\"${token}\""
-    url="http://${hostname}:${port}/feeding"
+    payload="\"action\":\"${action}\",\"devicetoken\":\"${token}\""
+    url="http://${hostname}:${wfbport}/feeding"
 
-    case $command in
-        get)
-            echo "---------- G E T ----------"
-            payload="{\"action\":\"${command}\",${payload}}"
+    case $action in
+        getfeederpets)
+            echo "---------- G E T   F E E D E R   P E T S ----------"
+            payload="\"version\":\"${version}\",${payload},\"feeder\":\"${feeder}\""
             ;;
-        add)
-            echo "---------- A D D ----------"
-            payload="{\"action\":\"${command}\",\"timestamp\":\"${timestamp}\",${payload}}"
+        getupdatedpet)
+            echo "---------- G E T   U P D A T E D   P E T ----------"
+            payload="\"version\":\"${version}\",${payload}"
             ;;
-        del)
-            echo "---------- D E L ----------"
-            payload="{\"action\":\"${command}\",\"timestamp\":\"${timestamp}\",${payload}}"
+        addfeedingrecord|delfeedingrecord|getfeedingrecords)
+            payload="\"version\":\"${version}\",${payload},\"feeder\":\"${feeder}\",\"pet\":\"${pet}\",\"recordnumber\":\"${recordnumber}\""
+            [ "${action}" != "getfeedingrecord" ] && payload="${payload},\"timestamp\":\"${timestamp}\""
+            [ "${action}" == "addfeedingrecord" ] && payload="${payload},\"portion\":\"${portion}\""
+            ;;
+        add|del|get)
+            payload="${payload},\"account\":\"${account}\",\"feeder\":\"${feeder}\",\"pet\":\"${pet}\",\"recordnumber\":\"${recordnumber}\",\"devicetoken\":\"${token}\""
+            [ "${action}" != "get" ] && payload="${payload},\"timestamp\":\"${timestamp}\""
+            [ "${action}" == "add" ] && payload="${payload},\"portion\":\"${portion}\""
+            ;;
+        getaccounts)
+            echo "---------- G E T   F E E D E R   A C C O U N T S ----------"
+            payload="${payload},\"feeder\":\"${feeder}\""
+            ;;
+        getpets)
+            echo "---------- G E T   A C C O U N T   P E T S ----------"
+            payload="${payload},\"account\":\"${account}\""
             ;;
         usage)
             usage
@@ -87,53 +111,24 @@ function readparameters() {
 }
 
 function usage() {
-    echo "$0 [-a/--account ACCOUNT (${account})]
-        [-f/--feeder FEEDER (${feeder})]
+    echo "$0 [-f/--feeder FEEDER (${feeder})]
+        [-a/--action ACTION (${action})]
+        [--account ACCOUNT (${account})]
         [-h/--hostname HOSTNAME (${hostname})]
-        [-p/--port SSH_PORT (${port})] 
-        [-n/--name NAME (${name})] 
+        [--port SSH_PORT (${wfbport})] 
+        [-p/--pet UUID] 
         [--set SET]
         [--token TOKEN (${token})]
         [-t/--timestamp TIMESTAMP (YYYY-MM-DDTHH:mm:SS) (${timestamp})]
+        [-r/--recordnumber (3)]
+        [-v/--version (${version})]
         "
 }
 
 readparameters $*
-=======
-#!/bin/bash
-set -x
 
-sed '/êxport/!s/^/export /' test.properties >${TMPDIR}/env.sh
-. ${TMPDIR}/env.sh
-payload="\"account\":\"${TEST_ACCOUNT}\",\"feeder\":\"${TEST_FEEDER}\",\"petname\":\"${TEST_PETNAME}\",\"devicetoken\":\"${TEST_TOKEN}\""
-url="http://${TEST_HOSTNAME}:${TEST_PORT}/feeding"
-action=$1
-timestamp=$2
-
-case $action in
-    get)
-        echo "---------- G E T ----------"
-        payload="{\"action\":\"${action}\",${payload}}"
-        ;;
-    add)
-        echo "---------- A D D ----------"
-        payload="{\"action\":\"${action}\",\"timestamp\":\"${timestamp}\",${payload}}"
-        ;;
-    del)
-        echo "---------- D E L ----------"
-        payload="{\"action\":\"${action}\",\"timestamp\":\"${timestamp}\",${payload}}"
-        ;;
-    *)
-        echo "---------- I N V A L I D   A C T I O N ----------"
-        ;;
-esac
->>>>>>> f1a2b487d52946f9e0a86f9cf1ef9b7433e4a7ec
-
-echo ${payload} | jq
-curl -X POST "${url}" -d "${payload}" | jq
+echo "{${payload}}" | jq
+curl -X POST "${url}" -d "{${payload}}" | jq
 echo "\n---------- E N D ----------"
-<<<<<<< HEAD
 
 
-=======
->>>>>>> f1a2b487d52946f9e0a86f9cf1ef9b7433e4a7ec

@@ -1,11 +1,13 @@
-export class Defaults {
+import {Labels} from './Labels.mjs';
 
-    static PETNAME = "petname"
-	static DATABASE = "wfb"
-	static ACCOUNT = "account"
-	static FEEDER= "feeder"
+export class Defaults {
+    static VERSION = "1"
+    static PET = "unset"
+    static DATABASE = "wfb"
+	static ACCOUNT = "unset"
+	static FEEDER= "unset"
+	static ROLE= Labels.ROLE_USER
 	static RECORDNUMBER = "3"
 	static PORTION = "1"
 	//static DOCEXT = "apn"
-
 }

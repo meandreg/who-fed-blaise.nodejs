@@ -1,26 +1,18 @@
 #!/bin/bash
+#set -x
+echo "$0 $*"
 
-parameters=$*
-
-script="RASPBERRY"
+parameters="$*"
 os=$(hostnamectl 2>/dev/null | grep "Operating System" | cut -f3 -d' ')
 
-if isonraspbian() {
-    return [ ${os} == "Raspbian" ]
+function isonraspbian() {
+    [ "${os}" == "Raspbian" ] && return 0 || return 1 
 }
 
-if [ isonraspbian ]
-then
-    workdir=${HOME}
-else
-    workdir=$(ls -td ${TMPDIR}/wfb-*|head -1)
-fi
-. ${workdir}/.wfb.sh
-. ${workdir}/utils.sh
-
+script="RASPBERRY"
 admin=${USER}
-admindir=${tempdir}/admin
 keyfile="wfb.pub"
+servicefile="wfb.service"
 [ "${wfbuser}" == "wfb" ] && service="wfb" || service="wfb${wfbuser}"
 sshport=22
 
@@ -28,13 +20,13 @@ usage="[-a/--admin ADMIN (${admin})]
         [-k/--key PUBLIC_KEYFILE (${keyfile})]
         [-s/--service SERVICE (${service})]
         [--sshport SSH_PORT (${sshport})]
-        "
+        ${usage}"
 
 function usage() {
     echo "$0 $usage"
 }
 
-function readparameters() {
+function initraspberry() {
     parameters=""
     while [ $# -ne 0 ] 
     do
@@ -60,7 +52,7 @@ function readparameters() {
                 debug "SSH port = $sshport"
                 ;; 
             -*)
-                error "Invalid parameter $param $1";
+                debug "unused parameter $param $1"; shift
                 ;;
             *)
                 [ "$function" == "" ] && function="$param" || function="$function $param";
@@ -68,37 +60,62 @@ function readparameters() {
                 ;;
         esac
     done
+    
+    adminfiles="$0 utils.sh ${sourcedir}/${servicefile} ${secretsdir}/${keyfile}"
+    admindir=${tempdir}/admin
+    mkdir ${admindir} || error "Failed to create ${admindir}"
+}
 
-    adminfiles="$0 ${applicationdir}/wfb.service ${secretsdir}/${keyfile}"
+function adminprops() {
+    splitline
+    echo "
+admin=${admin}
+keyfile=$(basename ${keyfile})
+service=${service}
+servicefile=$(basename ${servicefile})
+sshport=${sshport}
+">${admindir}/.wfb.sh
+    chmod +x ${admindir}/.wfb.sh
+    debugfile ${admindir}/.wfb.sh
 }
 
 # Executed locally
 
 function copyadmin() {
-    admindir=${tempdir}/admin
-    if [ ! -x ${admindir} ]; then
-        mkdir ${admindir} || error "Failed to create ${admindir}"
-    fi
+    splitline
+    info "Copy Raspbery admin files to temporary admin directory \${TMPDIR}/wfb-.../admin"
     cp ${adminfiles} ${databasefiles} ${admindir} || error "Failed to copy ${adminfiles} ${databasefiles} to ${admindir}"
+    info "Copied admin files to ${admindir}"
+    cd ${admindir} || error "Failed to move to ${admindir}"
+    adminprops
 }
 
 function scpadmin() {
-    scp -r ${userdir} ${admindir} scp://${admin}@${hostname}:${sshport}
+    splitline
+    info "Copy temporary directory, \${TMPDIR}/wfb-.../app, to scp://${admin}@${hostname}:${sshport}"
+    scp -r ${tempdir}/app  ${tempdir}/admin scp://${admin}@${hostname}:${sshport} || error "Failed to copy ${tempdir} to scp://${admin}@${hostname}:${sshport}"
 }
 
 function sshadmin() {
-    ssh -p ${sshport} -l ${admin} ${hostname} $* 
+    splitline
+    info "Execute on Rasperry : $*"
+    ssh -p ${sshport} -l ${admin} ${hostname} "$*" || error "Failed to ssh to ssh -p ${sshport} -l ${admin} ${hostname} \"$*\""
 }
 
 function sshadminraspberry() {
-    sshadmin admin/$0 $* ${parameters}
+    sshadmin "echo toto; echo tutu; cd admin; $0 $*"
 }
 
 function install() {
     copyadmin
+    serviceconfig
     scpadmin
-    sshadminraspberry adminconfig
+    sshadminraspberry usage
     #sshdeploy
+}
+
+function serviceconfig() {
+    envsetting ${admindir}/${servicefile} "wfbuser" 
 }
 
 # ---------------------------------------------------------
@@ -133,8 +150,8 @@ function sudoinstall() {
 
 function sudomariadbinit() {
     isadminonraspbian
-    sudo mariadb <${sqlddl}
-    sudo mariadb --database=${database} <${sqlinit}
+    sudo mariadb <app/${sqlddl}
+    sudo mariadb --database=${database} <app/${sqlinit}
 }
 
 function sudouseradd() {
@@ -144,7 +161,7 @@ function sudouseradd() {
     sudo mkdir /home/${wfbuser}/.ssh
     sudo chmod 700 /home/${wfbuser}/.ssh
     sudo chown ${wfbuser}:${wfbuser} /home/${wfbuser}/.ssh
-    sudo cp $(basename ${keyfile}) /home/${wfbuser}/.ssh/authorized_keys
+    sudo cp admin/${keyfile} /home/${wfbuser}/.ssh/authorized_keys
     sudo chmod 600 /home/${wfbuser}/.ssh/authorized_keys
     sudo chown ${wfbuser}:${wfbuser} /home/${wfbuser}/.ssh/authorized_keys
     #sudo sed -i -e $'$a\\\n. ./'${envfile} /home/${wfbuser}/.bashrc
@@ -152,8 +169,7 @@ function sudouseradd() {
 
 function sudocreateservice() {
     isadminonraspbian
-    envsetting ${service} "wfbuser"
-    sudo mv wfb.service /etc/systemd/system/${service}.service
+    sudo mv admin/wfb.service /etc/systemd/system/${service}.service
     sudo systemctl enable ${service}
 }
 
@@ -199,5 +215,20 @@ function npminstall() {
 
 # ---------------------------------------------------------
 
-readparameters $parameters
-$function
+isonraspbian; if [ $? -eq 0 ]
+then
+    . ./utils.sh
+    script="ONRASPBERRY"
+    admindir=${HOME}/admin
+    . ${admindir}/.wfb.sh
+    appdir=${HOME}/app
+    . ${appdir}/.wfb.sh
+    function=${parameters}
+    echo $function
+    ${function}
+else 
+    . ./config.sh 
+    config --mariadbhome /run/mysqld ${parameters} 
+    initraspberry $parameters
+    $function
+fi

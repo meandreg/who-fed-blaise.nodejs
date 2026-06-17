@@ -3,11 +3,13 @@ import {Labels} from './Labels.mjs';
 import {Logger} from './Logger.mjs';
 import {Function} from './Function.mjs';
 import {Feeding} from './Feeding.mjs';
+import {Database} from './database.mjs';
 
 import * as HTTP from 'node:http';
 import * as HTTPS from 'node:https';
 import * as fs from 'fs';
 import * as URL from 'node:url';
+import * as mariadb from 'mariadb';
 
 class WhoFedBlaise {
 
@@ -30,7 +32,9 @@ class WhoFedBlaise {
 	static createServer() {
 		WhoFedBlaise.logger.setMethod('createServer')
 	
-		//HTTPS.createServer(WhoFedBlaise.options, function (request, response) {
+		var database = new Database()
+		database.test()
+
 		HTTP.createServer(function (request, response) {
 
 			//var thread = null
@@ -59,7 +63,7 @@ class WhoFedBlaise {
 							fnctn = new Function(request.url,jsonObject)
 							WhoFedBlaise.logger.debug(fnctn.parameters)
 							const feeding = new Feeding(fnctn)
-							feeding.getFeeds().then((result) => {
+							feeding.execute().then((result) => {
 								WhoFedBlaise.end(result,response)
 							})
 						} catch(error) {
@@ -73,16 +77,22 @@ class WhoFedBlaise {
 			} finally {
 				Logger.setDefaultLevel()
 			}
-		}).listen(process.env.PORT);
+		}).listen(process.env.WFB_PORT);
 	}
 }
 
 console.log('WFB_PORT = '+process.env.WFB_PORT)
 console.log('WFB_LOGLEVEL = '+process.env.WFB_LOGLEVEL)
 console.log('WFB_LOGTRANSPORT = '+process.env.WFB_LOGTRANSPORT)
-console.log('MARIADB_USER = '+process.env.MARIADB_USER)
 console.log('MARIADB_HOME = '+process.env.MARIADB_HOME)
+console.log('MARIADB_HOST = '+process.env.MARIADB_HOST)
+console.log('MARIADB_PORT = '+process.env.MARIADB_PORT)
+console.log('MARIADB_USER = '+process.env.MARIADB_USER)
+console.log('MARIADB_PASSWORD = '+process.env.MARIADB_PASSWORD)
+console.log('MARIADB_DATABASE = '+process.env.MARIADB_DATABASE)
 console.log('MARIADB_SOCKETPATH = '+process.env.MARIADB_SOCKETPATH)
 console.log('MARIADB_PIDFILE = '+process.env.MARIADB_PIDFILE)
-WhoFedBlaise.createServer()
+var mariadb_url = 'mariadb://'+process.env.MARIADB_USER+':'+process.env.MARIADB_PASSWORD+'@'+process.env.MARIADB_HOST+':'+process.env.MARIADB_PORT+'/'+process.env.MARIADB_DATABASE
+console.log('MARIADB_URL = '+mariadb_url)
 
+WhoFedBlaise.createServer()
