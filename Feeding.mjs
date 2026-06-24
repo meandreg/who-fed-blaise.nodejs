@@ -196,7 +196,7 @@ export class Feeding {
 			const pet=this.fnctn.getParameter(Labels.PET)
 			const sql = "CALL v1getfeeds(?,?,?,?,?)"
 			const parameters = [this.devicetoken, account, this.feeder, pet, this.recordnumber]
-			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql ,parameters ,this.v1ReturnFeeds)
+			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql ,parameters, Labels.V1FEEDS, this.v1ReturnFeeds)
 		} catch (err) {
 			const response = Response.newError(err)
 			Feeding.logger.error(response.message)
@@ -214,7 +214,7 @@ export class Feeding {
 			const timestamp=this.fnctn.getParameter(Labels.TIMESTAMP).substring(0,19)
 			const sql = "CALL addfeed(?,?,?,?,?,?)"
 			const parameters = [this.devicetoken, this.feeder ,pet ,timestamp ,portion ,this.recordnumber]
-			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql, parameters, Labels.V1FEEDS, this.returnFeeds)
+			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql, parameters, Labels.FEEDINGRECORDS, this.returnFeeds)
 		} catch (err) {
 			const response = Response.newError(err)
 			Feeding.logger.error(response.message)
