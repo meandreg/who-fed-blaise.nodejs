@@ -6,6 +6,7 @@ export class Defaults {
     static DATABASE = "wfb"
 	static ACCOUNT = "unset"
 	static FEEDER= "unset"
+	static PASSWORD= "unset"
 	static ROLE= Labels.ROLE_USER
 	static RECORDNUMBER = "3"
 	static PORTION = "1"

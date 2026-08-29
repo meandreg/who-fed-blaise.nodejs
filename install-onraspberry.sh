@@ -57,8 +57,11 @@ function sudoinstall() {
 }
 
 function sudomariadbinit() {
-    cat ${sqldir}/1.sql | sudo mariadb >${sqldir}/1.log 2>&1
-    cat ${sqldir}/2.sql | sudo mariadb >${sqldir}/2.log 2>&1
+    for f in ${sqldir}/*
+    do 
+        info "Init mariadb with ${f}"
+        cat ${f} | sudo mariadb >>${sqldir}/init.log 2>&1
+    done 
 }
 
 function sudouseradd() {
@@ -66,7 +69,7 @@ function sudouseradd() {
         debug "User ${wfbuser} does not exist" 
     else 
         info "Delete user ${wfbuser}"
-        sudo userdel -r ${wfbuser}
+        sudo userdel -rf ${wfbuser}
     fi
     info "Create user ${wfbuser}"
     sudo useradd -r ${wfbuser} --create-home --shell /usr/bin/bash 

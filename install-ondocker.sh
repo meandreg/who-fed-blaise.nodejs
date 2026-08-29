@@ -18,7 +18,7 @@ function parsedocker() {
         dbhost="${container}db"
         dbcontainer="${dbhost}"
     fi
-    dbrootpassword=""
+    dbrootpassword="dummyPa2sw0rd"
     dbreset=false
 
     usage="
@@ -84,6 +84,7 @@ function parsedocker() {
 
 function copydockerfiles() {
     package
+    
     splitline
     info "Copy ${sourcedir}/${dockerfile} to ${appdir}"
     cp ${sourcedir}/${dockerfile} ${appdir} || error "Failed to copy to ${appdir}"
@@ -183,6 +184,6 @@ function execute {
     docker exec -it ${container} $*
 }
 
-parsedocker $*
+parsedocker ${parameters} --sqlbefore "${sourcedir}/wfb0.docker.sql" --sqlafter "${sourcedir}/wfb3-TestAccount.sql" --sqlafter "${sourcedir}/wfb9.sql" --mariadbsocketpath ""
 
 ${command}

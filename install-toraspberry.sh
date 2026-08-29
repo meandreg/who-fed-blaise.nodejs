@@ -13,7 +13,7 @@ function usage() {
 
 function parseraspberry() {
 
-    parsecommon $*
+    parsecommon $* 
 
     admin=${USER}
     keyfile="wfb.pub"
@@ -40,7 +40,7 @@ function parseraspberry() {
             "-k"|"--key")
                 keyfile=$1; shift
                 debug "Private key file = $keyfile"
-                parameters="$parameters --key $(basename ${key})"
+                parameters="$parameters --key $(basename ${keyfile})"
                 ;;
             "-s"|"--service")
                 service=$1; shift
@@ -120,6 +120,6 @@ function toraspberry() {
     onraspberry
 }
 
-parseraspberry --mariadbhome /run/mysqld --dbhost 127.0.0.1 ${parameters}
+parseraspberry --mariadbhome /run/mysqld --dbhost 127.0.0.1 ${parameters} --sqlbefore "${sourcedir}/wfb0.raspberry.sql"
 
 toraspberry

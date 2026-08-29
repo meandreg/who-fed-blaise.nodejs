@@ -11,6 +11,7 @@ export class Database {
 	    user: process.env.MARIADB_USER,
 	    password: process.env.MARIADB_PASSWORD,
 	    database: process.env.MARIADB_DATABASE,
+        socketPath: process.env.MARIADB_SOCKETPATH,
 	    connectionLimit: 5
     };
 

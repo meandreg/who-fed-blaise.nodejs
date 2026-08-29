@@ -1,0 +1,12 @@
+[Unit]
+Description=privacy-policy
+After=network.target
+
+[Service]
+Type=simple
+Restart=always
+WorkingDirectory=/root
+ExecStart=/usr/bin/node privacypolicy.js
+
+[Install]
+WantedBy=multi-user.target

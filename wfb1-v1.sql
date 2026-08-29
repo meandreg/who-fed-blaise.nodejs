@@ -1,6 +1,6 @@
-CREATE DATABASE IF NOT EXISTS wfb;
+CREATE DATABASE IF NOT EXISTS ${database};
 
-USE wfb;
+USE ${database};
 
 CREATE TABLE IF NOT EXISTS feeders (
     email VARCHAR(64) NOT NULL PRIMARY KEY,
@@ -52,7 +52,8 @@ CREATE TABLE IF NOT EXISTS tokens (
     CONSTRAINT fk_tokens_account_feeder FOREIGN KEY (account,feeder) REFERENCES accounts_feeders (account,feeder)
 );
 
-CREATE OR REPLACE USER wfb@localhost IDENTIFIED VIA unix_socket ; 
-GRANT SELECT ON TABLE wfb.feeders TO wfb@localhost;
-GRANT INSERT, DELETE, SELECT ON TABLE wfb.feeds TO wfb@localhost;
-GRANT INSERT, DELETE, SELECT ON TABLE wfb.tokens TO wfb@localhost;
+--CREATE OR REPLACE USER ${dbuser}@localhost IDENTIFIED VIA unix_socket ; 
+--CREATE OR REPLACE USER '${dbuser}'@'%' IDENTIFIED by '${dbpassword}' ; 
+GRANT SELECT ON TABLE ${database}.feeders TO ${dbuser}@'%';
+GRANT INSERT, DELETE, SELECT ON TABLE ${database}.feeds TO ${dbuser}@'%';
+GRANT INSERT, DELETE, SELECT ON TABLE ${database}.tokens TO ${dbuser}@'%';

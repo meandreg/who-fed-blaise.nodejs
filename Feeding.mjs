@@ -26,6 +26,7 @@ export class Feeding {
 	role = Labels.ROLE_NONE
 	account = Defaults.ACCOUNT
 	feeder = Defaults.ACCOUNT
+	password = Defaults.PASSWORD
 	pet = Defaults.PET
 	devicetoken = ""
 	recordnumber = parseFloat(Defaults.RECORDNUMBER)
@@ -47,6 +48,12 @@ export class Feeding {
 
 		try {
 			this.feeder = fnctn.getParameter(Labels.FEEDER,Defaults.FEEDER)
+		} catch(error) {
+			throw error
+		}
+		
+		try {
+			this.password = fnctn.getParameter(Labels.PASSWORD)
 		} catch(error) {
 			throw error
 		}
@@ -177,8 +184,8 @@ export class Feeding {
 		Feeding.logger.setMethod('getFeeds')
   		try {
 			const pet=this.fnctn.getParameter(Labels.PET)
-			const sql = "CALL getfeeds(?,?,?,?)"
-			const parameters = [this.devicetoken, this.feeder, pet, this.recordnumber]
+			const sql = "CALL getfeeds(?,?,?,?,?)"
+			const parameters = [this.devicetoken, this.feeder, this.password, pet, this.recordnumber]
 			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql, parameters, Labels.FEEDINGRECORDS, this.returnFeeds)
 		} catch (err) {
 			const response = Response.newError(err)
@@ -212,8 +219,8 @@ export class Feeding {
 			const pet = this.fnctn.getParameter(Labels.PET)
 			const portion=parseFloat(this.fnctn.getParameter(Labels.PORTION,Defaults.PORTION))
 			const timestamp=this.fnctn.getParameter(Labels.TIMESTAMP).substring(0,19)
-			const sql = "CALL addfeed(?,?,?,?,?,?)"
-			const parameters = [this.devicetoken, this.feeder ,pet ,timestamp ,portion ,this.recordnumber]
+			const sql = "CALL addfeed(?,?,?,?,?,?,?)"
+			const parameters = [this.devicetoken, this.feeder, this.password ,pet ,timestamp ,portion ,this.recordnumber]
 			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql, parameters, Labels.FEEDINGRECORDS, this.returnFeeds)
 		} catch (err) {
 			const response = Response.newError(err)
@@ -248,8 +255,8 @@ export class Feeding {
   		try {
 			const pet = this.fnctn.getParameter(Labels.PET)
 			const timestamp=this.fnctn.getParameter(Labels.TIMESTAMP).substring(0,19)
-			const sql = "CALL delfeed(?,?,?,?,?)"
-			const parameters = [this.devicetoken, this.feeder, pet, timestamp, this.recordnumber]
+			const sql = "CALL delfeed(?,?,?,?,?,?)"
+			const parameters = [this.devicetoken, this.feeder, this.password, pet, timestamp, this.recordnumber]
 			return await this.executeSql(this.action, this.devicetoken, this.feeder, sql, parameters, Labels.FEEDINGRECORDS, this.returnFeeds)
 		} catch (err) {
 			const response = Response.newError(err)
@@ -281,7 +288,7 @@ export class Feeding {
 	async getFeederPets() {
 		Feeding.logger.setMethod('getFeederPets')
   		try {
-			return await this.executeSql(this.action, this.devicetoken, this.feeder,'call getfeederpets(?)',[this.feeder],Labels.FEEDERPETS, this.returnResponse)
+			return await this.executeSql(this.action, this.devicetoken, this.feeder,'call getfeederpets(?,?)',[this.feeder, this.password],Labels.FEEDERPETS, this.returnResponse)
 		} catch (err) {
 			const response = Feeding.newError(err)
 			Feeding.logger.error(response.message)

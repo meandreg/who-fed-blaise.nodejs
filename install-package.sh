@@ -28,12 +28,13 @@ mariadbprops="${sourcedir}/mariadb.properties"
 network="wfb"
 reset="true"
 scriptlog=3
-sqlddl="${sourcedir}/wfb.sql"
-sqlinit="${secretsdir}/init.sql"
+#sqlddl="${sourcedir}/wfb.sql"
+#sqlinit="${secretsdir}/init.sql"
+sqlfiles="${sourcedir}/wfb1-v1.sql ${sourcedir}/wfb2-v2.sql"
 testprops="${secretsdir}/test.properties"
 version="2"
 wfbuser="wfb"
-wfbport=8080
+wfbport=8888
 wfbprops="${sourcedir}/wfb.properties"
 tmpprefix="wfb-"
 
@@ -57,10 +58,12 @@ usage="
         [--secretsdir SECRETS_DIRECTORY (${secretsdir})]
         [--scriptlog SCRIPT_LOG (0=none, 1=error, 2=warning, 3=info, 4=debug) (${scriptlog})]
         [--set SET]
-        [--sqlddl DDL_SQL_FILE (${sqlddl})]
-        [--sqlinit INIT_SQL_FILE (${sqlinit})]
+        [--sqlafter SQL_FILE_AFTER]
+        [--sqlbefore SQL_FILE_BEFORE]
+        [--sqlfiles SQL_FILES (${sqlfiles})]
         [--testprops TEST_PROPERTIES (${testprops})]
         [-u/--user USER (${wfbuser})]
+        [-v/--version VERSION (${version})]
         [--wfbprops WFB_PROPERTIES (${wfbprops})]
         [COMMAND]
         "
@@ -70,11 +73,27 @@ function copyapplication() {
     info "Copy application files to temporary application directory \${TMPDIR}/wfb-.../app"
     cp ${applicationfiles} ${apnfiles} ${testfiles} ${appdir} || error "Failed to copy to ${appdir}"
     info "Copied application files to ${appdir}"
+
     info "Copy database files to temporary sql directory ${sqldir}"
-    cp ${sqlddl} ${sqldir}/1.sql || error "Failed to copy ${sqlddl} to ${sqldir}/1.sql"
-    cp ${sqlinit} ${sqldir}/2.sql || error "Failed to copy ${sqlinit} to ${sqldir}/2.sql"
+    i=0
+    for f in ${sqlfiles} 
+    do
+        i=`expr $i + 1`
+        cp ${f} ${sqldir}/${i}.sql || error "Failed to copy ${f} to ${sqldir}/${i}.sql"
+    done
+    #cp ${sqlddl} ${sqldir}/1.sql || error "Failed to copy ${sqlddl} to ${sqldir}/1.sql"
+    #cp ${sqlinit} ${sqldir}/2.sql || error "Failed to copy ${sqlinit} to ${sqldir}/2.sql"
     info "Copied database files to ${sqldir}"
+
     cd ${appdir} || error "Failed to move to ${appdir}"
+}
+
+function fullpath() {
+    if [ "$(echo $1 | cut -c 1)" == "/" ]; then
+        echo $1
+    else
+        echo $(pwd)/$1
+    fi
 }
 
 function parsecommon() {
@@ -129,23 +148,32 @@ function parsecommon() {
                 ;;
             "--mariadbhome")
                 mariadbhome=$1; shift
+                mariadbsocketpath=${mariadbhome}/mysqld.sock
                 debug "Mariadb home = $mariadbhome"
                 ;;
-             "--dbhost")
+            "--mariadbsocketpath")
+                mariadbsocketpath=$1; shift
+                debug "Mariadb socketpath = $mariadbsocketpath"
+                ;;
+            "--dbhost")
                 dbhost=$1; shift
                 debug "Mariadb host = $dbhost"
                 ;;
-             "--dbport")
+            "--dbport")
                 dbport=$1; shift
                 debug "Mariadb port = $dbport"
                 ;;
-             "--dbuser")
+            "--dbuser")
                 dbuser=$1; shift
                 debug "Mariadb user = $dbuser"
                 ;;
               "--dbpassword")
                 dbpassword=$1; shift
                 debug "Mariadb password set"
+                ;;
+             "--mariadbhome")
+                mariadbhome=$1; shift
+                debug "Mariadb home = $mariadbhome"
                 ;;
              "--mariadbprops")
                 mariadbprops=$1; shift
@@ -173,13 +201,20 @@ function parsecommon() {
                 debug "set $set"
                 set $set
                 ;; 
-            "--sqlddl")
-                sqlddl=$1; shift
-                debug "DDL SQL file = ${sqlddl}"
+            "--sqlfiles")
+                sqlfiles="$1"; shift
+                debug "SQL files = ${sqlfiles}"
                 ;;
-            "--sqlinit")
-                sqlinit=$1; shift
-                debug "Init SQL file = ${sqlinit}"
+             "--sqlafter")
+                sqlafter=$1; shift
+                sqlfiles="${sqlfiles} ${sqlafter}"
+                debug "SQL after = ${sqlafter}"
+                debug "SQL files = ${sqlfiles}"
+                ;;
+             "--sqlbefore")
+                sqlbefore=$1; shift
+                sqlfiles="${sqlbefore} ${sqlfiles}"
+                debug "SQL files = ${sqlfiles}"
                 ;;
             "-u"|"--user")
                 wfbuser=$1; shift
@@ -193,7 +228,7 @@ function parsecommon() {
                 debug "Unused parameter $param $1 in install-package.sh"; shift
                 ;;
             *)
-                command="${command} ${param}";
+                command="${command}";
                 info "Command = ${command}"
                 ;;
         esac
@@ -280,8 +315,7 @@ mariadbprops=${mariadbprops}
 reset=${reset}
 secretsdir=${secretsdir}
 scriptlog=${scriptlog}
-sqlddl=${sqlddl}
-sqlinit=${sqlinit}
+sqlfiles="${sqlfiles}"
 testprops=${testprops}
 version=${version}
 wfbuser=${wfbuser}
@@ -297,9 +331,11 @@ function wfbconfig() {
 }
 
 function mariadbconfig() {
-    envsetting ${sqldir}/1.sql "database" "dbuser" "dbpassword" "version"
-    envsetting ${sqldir}/2.sql "database" "dbuser" "dbpassword" "version"
-    envsetting ${mariadbprops} "mariadbhome" "dbhost" "dbport" "dbuser" "dbpassword" "database" "sqlddl" "sqlinit"
+    for f in ${sqldir}/*
+    do 
+        envsetting ${f} "database" "dbuser" "dbpassword" "version"
+    done
+    envsetting ${mariadbprops} "dbhost" "dbport" "dbuser" "dbpassword" "database" "sqlddl" "sqlinit" "mariadbhome" "mariadbsocketpath" 
 }
 
 function apnconfig() {

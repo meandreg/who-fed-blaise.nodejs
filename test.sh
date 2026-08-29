@@ -1,9 +1,11 @@
 #!/bin/bash
 #set -x
 
-action=getfeedingrecords
-hostname=wfb
-wfbport=80
+action=getfeeds
+feeder="user@wfb.com"
+password="abcd"
+hostname=${hostname}
+wfbport=${sshport}
 timestamp=$(date +%Y-%m-%dT%H:%M:%S)
 portion=1
 recordnumber=3
@@ -38,9 +40,13 @@ function readparameters() {
                 wfbport=$1; shift
                 echo "Port = $wfbport"
                 ;; 
-             "-p"|"--pet")
+            "-p"|"--pet")
                 pet=$1; shift
                 echo "Pet = $pet"
+                ;; 
+            "--password")
+                password=$1; shift
+                echo "Password = $password"
                 ;; 
             "--set")
                 set=$1; shift
@@ -76,19 +82,19 @@ function readparameters() {
     case $action in
         getfeederpets)
             echo "---------- G E T   F E E D E R   P E T S ----------"
-            payload="\"version\":\"${version}\",${payload},\"feeder\":\"${feeder}\""
+            payload="\"version\":\"${version}\",${payload},\"feeder\":\"${feeder}\",\"password\":\"${password}\""
             ;;
         getupdatedpet)
             echo "---------- G E T   U P D A T E D   P E T ----------"
             payload="\"version\":\"${version}\",${payload}"
             ;;
         addfeedingrecord|delfeedingrecord|getfeedingrecords)
-            payload="\"version\":\"${version}\",${payload},\"feeder\":\"${feeder}\",\"pet\":\"${pet}\",\"recordnumber\":\"${recordnumber}\""
+            payload="\"version\":\"${version}\",${payload},\"feeder\":\"${feeder}\",\"password\":\"${password}\",\"pet\":\"${pet}\",\"recordnumber\":\"${recordnumber}\""
             [ "${action}" != "getfeedingrecord" ] && payload="${payload},\"timestamp\":\"${timestamp}\""
             [ "${action}" == "addfeedingrecord" ] && payload="${payload},\"portion\":\"${portion}\""
             ;;
         add|del|get)
-            payload="${payload},\"account\":\"${account}\",\"feeder\":\"${feeder}\",\"pet\":\"${pet}\",\"recordnumber\":\"${recordnumber}\",\"devicetoken\":\"${token}\""
+            payload="${payload},\"account\":\"${account}\",\"feeder\":\"${feeder}\",\"password\":\"${password}\",\"pet\":\"${pet}\",\"recordnumber\":\"${recordnumber}\",\"devicetoken\":\"${token}\""
             [ "${action}" != "get" ] && payload="${payload},\"timestamp\":\"${timestamp}\""
             [ "${action}" == "add" ] && payload="${payload},\"portion\":\"${portion}\""
             ;;

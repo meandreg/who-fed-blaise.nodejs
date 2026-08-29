@@ -20,6 +20,7 @@ export class Labels {
 	static DEVICETOKENS="devicetokens"
 
 	static FEEDER="feeder"
+	static PASSWORD="password"
 	static TIMESTAMP="timestamp"
 	static PORTION="portion"
 
