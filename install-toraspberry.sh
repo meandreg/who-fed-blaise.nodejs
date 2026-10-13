@@ -13,7 +13,7 @@ function usage() {
 
 function parseraspberry() {
 
-    parsecommon $* 
+    parsecommon $*
 
     admin=${USER}
     keyfile="wfb.pub"

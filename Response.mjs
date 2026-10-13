@@ -1,3 +1,4 @@
+import { Labels } from "./Labels.mjs"
 
 export class Response {
 
@@ -7,39 +8,41 @@ export class Response {
 	static RETURNCODE_ERROR=8
 
 	static concatenate(messages) {
-        var message = ""
+		var message = ""
         messages.forEach(element => {
-            if(typeof element === 'string') {
-				message = message+element+' '
-			} else {
+            if(typeof element === 'object') {
                 delete element.logger
                 message = message+JSON.stringify(element).replaceAll('"',"'")+' '
-            }
+            } else message = message+element+' '
         });
         return message
     }
 
-	static newSuccess(...messages) {
-		const _message = Response.concatenate(messages)
-		const _response = new Response(Response.RETURNCODE_SUCCESS, _message)
+	static newSuccess(message, ...meta) {
+		//const _message = Response.concatenate(messages)
+		const _response = new Response(Response.RETURNCODE_SUCCESS, message, meta)
 		return _response
 	}
 
-	static newWarning(...messages) {
-		const _message = Response.concatenate(messages)
-		const _response = new Response(Response.RETURNCODE_WARNING, _message)
+	static newWarning(message, ...meta) {
+		//const _message = Response.concatenate(messages)
+		const _response = new Response(Response.RETURNCODE_WARNING, message, meta)
 		return _response
 	}
 
-	static newError(...messages) {
-		const _message = Response.concatenate(messages)
-		const _response = new Response(Response.RETURNCODE_ERROR, _message)
+	static newError(message, ...meta) {
+		//const _message = Response.concatenate(messages)
+		const _response = new Response(Response.RETURNCODE_ERROR, message, meta)
 		return _response
 	}
 
-	constructor(returncode, message) {
-		this.returncode = returncode
-		this.message = message
+	constructor(returncode, message, meta) {
+		this[Labels.RETURNCODE] = returncode
+		this[Labels.MESSAGE] = message
+		if (meta.length!=undefined && meta.length>0) {
+			this[Labels.MESSAGE] = message + Response.concatenate(meta)
+		}
+		this[Labels.DATA] = {}
 	}
 
 	toString() {

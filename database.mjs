@@ -29,7 +29,7 @@ export class Database {
 	        Database.logger.info(rows); //[ {val: 1}, meta: ... ]
         } catch (err) {
 	        Database.logger.error(err);
-            exit(-1)
+            process.exit(-1)
         } finally {
 	        Database.logger.debug("finally") ;
         }

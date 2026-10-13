@@ -30,7 +30,7 @@ export class Function {
                 return value
             } else if (dflt === undefined) {
                 const response = Response.newWarning('body[',label,'] not set.')
-                Function.logger.error(response.message)
+                Function.logger.error(response.message, this.body)
                 throw response
             } else {
                 Function.logger.info('body[',label,'] not set. Return default:',dflt)

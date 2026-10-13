@@ -1,12 +1,13 @@
 #!/bin/bash
 #set -x
 
-parameters=$*
+parameters="$*"
 . ./install-utils.sh
 . ./install-package.sh
 
 function parsedocker() {
 
+    echo "Parameters : $*"
     parsecommon $*
 
     dockerfile=Dockerfile
@@ -83,7 +84,7 @@ function parsedocker() {
 }
 
 function copydockerfiles() {
-    package
+    package || error "Failed to package"
     
     splitline
     info "Copy ${sourcedir}/${dockerfile} to ${appdir}"
@@ -142,7 +143,7 @@ function prune {
 function run {
     splitline
     info "Create network ${network}"
-    docker network create ${wfbuser}
+    docker network create ${network}
     
     splitline
     info "Create mariadb container ${dbcontainer}"
@@ -183,6 +184,8 @@ function copy {
 function execute {
     docker exec -it ${container} $*
 }
+
+echo "Parameter : ${parameters} "
 
 parsedocker ${parameters} --sqlbefore "${sourcedir}/wfb0.docker.sql" --sqlafter "${sourcedir}/wfb3-TestAccount.sql" --sqlafter "${sourcedir}/wfb9.sql" --mariadbsocketpath ""
 

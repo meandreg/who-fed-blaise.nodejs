@@ -10,6 +10,7 @@ WorkingDirectory=/home/${wfbuser}
 EnvironmentFile=/home/${wfbuser}/wfb.properties
 EnvironmentFile=/home/${wfbuser}/mariadb.properties
 EnvironmentFile=/home/${wfbuser}/apn.properties
+EnvironmentFile=/home/${wfbuser}/role.properties
 ExecStart=/usr/bin/node server.js
 
 [Install]

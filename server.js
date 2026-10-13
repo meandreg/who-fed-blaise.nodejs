@@ -23,7 +23,7 @@ class WhoFedBlaise {
 	static end(data, response) {
 		WhoFedBlaise.logger.setMethod('end')
 		const message = JSON.stringify(data)
-		WhoFedBlaise.logger.info("Write data to response:",message)
+		WhoFedBlaise.logger.debug("Write data to response: ",{'message':message})
 		response.write(message);	
 		WhoFedBlaise.logger.debug("End")
 		response.end();
@@ -48,34 +48,33 @@ class WhoFedBlaise {
   					})
   					.on('end', () => {
     					body = Buffer.concat(body).toString();
-						WhoFedBlaise.logger.debug('BODY as String =',body)
-						WhoFedBlaise.logger.debug('BODY length =',body.length)
+						WhoFedBlaise.logger.debug('New request body as string',body)
+						WhoFedBlaise.logger.debug('BODY length ='+body.length)
 						try {
 							let jsonObject = JSON.parse(body)
-							WhoFedBlaise.logger.debug('BODY parsed =',jsonObject)
+							WhoFedBlaise.logger.info('New request body',jsonObject)
 							response.writeHead(200, {'Content-Type': 'application/json'});
 							if(request.url==='/favicon.ico') {
-								const error = Response.newError('Invalid url:',request.url)
+								const error = Response.newError('Invalid url',request.url)
 								WhoFedBlaise.logger.error(error.message)
 								throw error
 							}
-							WhoFedBlaise.logger.info('URL ',request.url)
-							fnctn = new Function(request.url,jsonObject)
-							WhoFedBlaise.logger.debug(fnctn.parameters)
+							WhoFedBlaise.logger.info('URL',request.url)
+							fnctn = new Function(request.url, jsonObject)
 							const feeding = new Feeding(fnctn)
 							feeding.execute().then((result) => {
 								WhoFedBlaise.end(result,response)
 							})
 						} catch(error) {
-							WhoFedBlaise.logger.error(error)
+							WhoFedBlaise.logger.error('Failed to execute request',error)
 							WhoFedBlaise.end(error,response)
 						}
 					});
 			} catch(error) {
-				WhoFedBlaise.logger.error(error)
+				WhoFedBlaise.logger.error('Failed to execute request',error)
 				WhoFedBlaise.end(error,response)
 			} finally {
-				Logger.setDefaultLevel()
+				//Logger.setDefaultLevel()
 			}
 		}).listen(process.env.WFB_PORT);
 	}

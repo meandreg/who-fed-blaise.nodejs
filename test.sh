@@ -1,7 +1,7 @@
 #!/bin/bash
 #set -x
 
-action=getfeeds
+action=getfeedingrecords
 feeder="user@wfb.com"
 password="abcd"
 hostname=${hostname}
@@ -11,6 +11,7 @@ portion=1
 recordnumber=3
 version=2
 token=TEST_DEVICE_TOKEN
+issimulator=true
 
 . ./test.properties
 
@@ -76,7 +77,7 @@ function readparameters() {
         esac
     done
 
-    payload="\"action\":\"${action}\",\"devicetoken\":\"${token}\""
+    payload="\"hostname\":\"${hostname}\",\"port\":${wfbport},\"action\":\"${action}\",\"devicetoken\":\"${token}\",\"issimulator\":${issimulator}"
     url="http://${hostname}:${wfbport}/feeding"
 
     case $action in
@@ -84,28 +85,16 @@ function readparameters() {
             echo "---------- G E T   F E E D E R   P E T S ----------"
             payload="\"version\":\"${version}\",${payload},\"feeder\":\"${feeder}\",\"password\":\"${password}\""
             ;;
-        getupdatedpet)
-            echo "---------- G E T   U P D A T E D   P E T ----------"
-            payload="\"version\":\"${version}\",${payload}"
+        getlastupdated)
+            echo "---------- G E T   L A S T   U P D A T E D ----------"
+            payload="\"version\":\"${version}\",${payload},\"feeder\":\"${feeder}\",\"password\":\"${password}\",\"pet\":\"${pet}\""
             ;;
         addfeedingrecord|delfeedingrecord|getfeedingrecords)
             payload="\"version\":\"${version}\",${payload},\"feeder\":\"${feeder}\",\"password\":\"${password}\",\"pet\":\"${pet}\",\"recordnumber\":\"${recordnumber}\""
             [ "${action}" != "getfeedingrecord" ] && payload="${payload},\"timestamp\":\"${timestamp}\""
             [ "${action}" == "addfeedingrecord" ] && payload="${payload},\"portion\":\"${portion}\""
             ;;
-        add|del|get)
-            payload="${payload},\"account\":\"${account}\",\"feeder\":\"${feeder}\",\"password\":\"${password}\",\"pet\":\"${pet}\",\"recordnumber\":\"${recordnumber}\",\"devicetoken\":\"${token}\""
-            [ "${action}" != "get" ] && payload="${payload},\"timestamp\":\"${timestamp}\""
-            [ "${action}" == "add" ] && payload="${payload},\"portion\":\"${portion}\""
-            ;;
-        getaccounts)
-            echo "---------- G E T   F E E D E R   A C C O U N T S ----------"
-            payload="${payload},\"feeder\":\"${feeder}\""
-            ;;
-        getpets)
-            echo "---------- G E T   A C C O U N T   P E T S ----------"
-            payload="${payload},\"account\":\"${account}\""
-            ;;
+        
         usage)
             usage
             exit 0

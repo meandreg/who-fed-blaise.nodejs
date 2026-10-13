@@ -11,7 +11,7 @@ sourcedir="$(pwd)"
 #set -x
 apnprops="${secretsdir}/apn.properties"
 apnkey="${secretsdir}/apn.p8"
-apnproduction=true
+apnprod=true
 apnaddress="api.push.apple.com"
 command=""
 database="wfb"
@@ -31,7 +31,7 @@ scriptlog=3
 #sqlddl="${sourcedir}/wfb.sql"
 #sqlinit="${secretsdir}/init.sql"
 sqlfiles="${sourcedir}/wfb1-v1.sql ${sourcedir}/wfb2-v2.sql"
-testprops="${secretsdir}/test.properties"
+testprops="${sourcedir}/test.properties"
 version="2"
 wfbuser="wfb"
 wfbport=8888
@@ -40,6 +40,7 @@ tmpprefix="wfb-"
 
 usage="
         [--apnkey APN_KEY_FILE (${apnkey})]
+        [--apnprod APN_PRODUCTION (${apnprod})]
         [--apnprops APN_PROPERTIES (${apnprops})]
         [--sourcedir APPLICATION_DIRECTORY (${sourcedir})]
         [-d/--database DATABASE (${database})] 
@@ -72,6 +73,7 @@ function copyapplication() {
     splitline
     info "Copy application files to temporary application directory \${TMPDIR}/wfb-.../app"
     cp ${applicationfiles} ${apnfiles} ${testfiles} ${appdir} || error "Failed to copy to ${appdir}"
+
     info "Copied application files to ${appdir}"
 
     info "Copy database files to temporary sql directory ${sqldir}"
@@ -97,16 +99,32 @@ function fullpath() {
 }
 
 function parsecommon() {
+
+    echo "Parameters : $*"
     while [ $# -ne 0 ] 
     do
         param=$1
         shift
         case $param in
-            "--apnprop")
-                apnprop=$1; shift
-                debug "APN properties file = ${apnprop}"
+            "--apnprod")
+                apnprod=$1; shift
+                debug "APN production = ${apnprod}"
+                case $apnprod in
+                    "true")
+                        apnaddress="api.push.apple.com"
+                        ;;
+                    "false")
+                        apnaddress="api.sandbox.push.apple.com"
+                        ;;
+                    *)
+                        error "Invalid APN PRODUCTION : ${apnprod}"
+                esac 
+                ;;
+            "--apnprops")
+                apnprops=$1; shift
+                debug "APN properties file = ${apnprops}"
                 ;; 
-             "--apnkey")
+            "--apnkey")
                 apnkey=$1; shift
                 debug "APN P8 key file = ${apnkey}"
                 ;;
@@ -124,10 +142,13 @@ function parsecommon() {
                 if [ "${environment}" != "production" ]
                 then
                     wfbuser="wfb${environment}"
+                    debug "WFB User = ${wfbuser}"
                     database="${wfbuser}"
+                    debug "Database = ${database}"
                     dbuser="${wfbuser}"
+                    debug "DB User = ${dbuser}"
                     wfbport=8090
-                    apnproduction="false"
+                    apnprod="false"
                     apnaddress="api.sandbox.push.apple.com"
                 fi
                 ;; 
@@ -146,38 +167,35 @@ function parsecommon() {
                 logtransport=$1; shift
                 debug "Log transport = $logtransport"
                 ;;
-            "--mariadbhome")
-                mariadbhome=$1; shift
-                mariadbsocketpath=${mariadbhome}/mysqld.sock
-                debug "Mariadb home = $mariadbhome"
-                ;;
-            "--mariadbsocketpath")
-                mariadbsocketpath=$1; shift
-                debug "Mariadb socketpath = $mariadbsocketpath"
-                ;;
             "--dbhost")
                 dbhost=$1; shift
-                debug "Mariadb host = $dbhost"
+                debug "DB host = $dbhost"
                 ;;
             "--dbport")
                 dbport=$1; shift
-                debug "Mariadb port = $dbport"
+                debug "DB port = $dbport"
                 ;;
             "--dbuser")
                 dbuser=$1; shift
-                debug "Mariadb user = $dbuser"
+                debug "DB user = $dbuser"
                 ;;
               "--dbpassword")
                 dbpassword=$1; shift
-                debug "Mariadb password set"
-                ;;
-             "--mariadbhome")
-                mariadbhome=$1; shift
-                debug "Mariadb home = $mariadbhome"
+                debug "DB password set"
                 ;;
              "--mariadbprops")
                 mariadbprops=$1; shift
                 debug "Mariadb properties = $mariadbprops"
+                ;;
+            "--mariadbhome")
+                mariadbhome=$1; shift
+                mariadbsocketpath=${mariadbhome}/mysqld.sock
+                debug "Mariadb home = $mariadbhome"
+                debug "Mariadb socketpath = $mariadbsocketpath"
+                ;;
+            "--mariadbsocketpath")
+                mariadbsocketpath=$1; shift
+                debug "Mariadb socketpath = $mariadbsocketpath"
                 ;;
              "-p"|"--port")
                 wfbport=$1; shift
@@ -234,7 +252,7 @@ function parsecommon() {
         esac
     done
 
-    applicationfiles="${sourcedir}/*.mjs ${sourcedir}/*.js  ${sourcedir}/*.sh  ${sourcedir}/*.properties ${sourcedir}/package.json"
+    applicationfiles="${sourcedir}/*.mjs ${sourcedir}/*.js  ${sourcedir}/*.sh  ${sourcedir}/*.properties ${sourcedir}/package.json ${sourcedir}/role.properties"
     #databasefiles="${sqlddl} ${sqlinit}"
     apnfiles="${apnprops} ${apnkey}"
     testfiles="${testprops}"
@@ -300,7 +318,7 @@ function envprops() {
     echo "
 apnprops=$(basename ${apnprops})
 apnkey=$(basename ${apnkey})
-apnproduction=${apnproduction}
+apnprod=${apnprod}
 #appdir=$(basename ${appdir})
 command=${command}
 sourcedir=${sourcedir}
@@ -309,13 +327,13 @@ environment=${environment}
 hostname=${hostname}
 loglevel=${loglevel}
 logtransport=${logtransport}
-dbuser=${mariadbuser}
+dbuser=${dbuser}
 mariadbhome=${mariadbhome}
 mariadbprops=${mariadbprops}
 reset=${reset}
 secretsdir=${secretsdir}
 scriptlog=${scriptlog}
-sqlfiles="${sqlfiles}"
+sqlfiles=\"${sqlfiles}\"
 testprops=${testprops}
 version=${version}
 wfbuser=${wfbuser}
@@ -331,16 +349,17 @@ function wfbconfig() {
 }
 
 function mariadbconfig() {
+    . ./role.properties
     for f in ${sqldir}/*
     do 
-        envsetting ${f} "database" "dbuser" "dbpassword" "version"
+        envsetting ${f} "database" "dbuser" "dbpassword" "version" "ROLE_PET_FULL" "ROLE_PET_CHILD" "ROLE_PET_READONLY" "ROLE_ROOT" "ROLE_DEVELOPER" "ROLE_ADMIN" "ROLE_USER" "ROLE_ACCOUNT_OWNER" "ROLE_ACCOUNT_ADMIN" "ROLE_ACCOUNT_USER"
     done
     envsetting ${mariadbprops} "dbhost" "dbport" "dbuser" "dbpassword" "database" "sqlddl" "sqlinit" "mariadbhome" "mariadbsocketpath" 
 }
 
 function apnconfig() {
-    #[ "$environment" != "production" ] && apnproduction="false"
-    envsetting ${apnprops} "apnproduction" "apnaddress"
+    #[ "$environment" != "production" ] && apnprod="false"
+    envsetting ${apnprops} "apnprod" "apnaddress"
 }
 
 function testconfig() {

@@ -8,36 +8,43 @@ export class Labels {
 	static VERSION="version"
 	static RECORDNUMBER="recordnumber"
 	static ACTION="action"
-	
-	static FEEDERPETS="feederpets"
+	static HOSTNAME="hostname"
+	static PORT="port"
+	static ISSIMULATOR="issimulator"
+
+	static FEEDER="feeder"
+	static PASSWORD="password"
+	static NAME="name"
+	static ALIAS="alias"
+	static EMAIL="email"
+	static ROLE="role"
+
+	static ID="id"
+	static TIMESTAMP="timestamp"
+	static PORTION="portion"
+	static TYPE="type"
+	static RACE="race"
+
+	static DATA="data"
+	static PETS="pets"
+	static REQUEST="request"
 	static FEEDINGRECORDS="feedingrecords"
-	static UPDATEDPET="updatedpet"
-	static V1FEEDS="row"
-	static V1FEEDERACCOUNTS="row"
-	static V1ACCOUNTPETS="row"
+	static RETURNCODE="returncode"
+	static MESSAGE="message"
+	static META="meta"
 
     static DEVICETOKEN="devicetoken"    
 	static DEVICETOKENS="devicetokens"
 
-	static FEEDER="feeder"
-	static PASSWORD="password"
-	static TIMESTAMP="timestamp"
-	static PORTION="portion"
-
 	static ACTION_GETFEEDERPETS="getfeederpets"
-	static ACTION_GETUPDATEDPET="getupdatedpet"
+	//static ACTION_GETUPDATEDPET="getupdatedpet"
+	static ACTION_GETLASTUPDATED="getlastupdated"
 	static ACTION_GETFEEDINGRECORDS="getfeedingrecords"
 	static ACTION_ADDFEEDINGRECORD="addfeedingrecord"
 	static ACTION_DELFEEDINGRECORD="delfeedingrecord"
 
-	static ACTION_V1GETFEEDERACCOUNTS="getaccounts"
-	static ACTION_V1GETACCOUNTPETS="getpets"
-	static ACTION_V1GETFEEDS="get"
-	static ACTION_V1ADDFEED="add"
-	static ACTION_V1DELFEED="del"
-
     static LOGLEVEL='loglevel'
-    //static LOGLEVEL_NONE='none'
+    static LOGLEVEL_FATAL='fatal'
     static LOGLEVEL_ERROR='error'
     static LOGLEVEL_WARNING='warning'
     static LOGLEVEL_INFO='info'
@@ -51,4 +58,17 @@ export class Labels {
 	static ROLE_OWNER=2
 	static ROLE_USER=3
 	static ROLE_CHILD=4
+
+	static ROLE_ROOT=process.env.ROLE_ROOT
+	static ROLE_DEVELOPPER=process.env.ROLE_DEVELOPPER
+	static ROLE_ADMIN=process.env.ROLE_ADMIN
+	static ROLE_USER=process.env.ROLE_USER
+
+	static ROLE_ACCOUNT_OWNER=process.env.ROLE_ACCOUNT_OWNER
+	static ROLE_ACCOUNT_ADMIN=process.env.ROLE_ACCOUNT_ADMIN
+	static ROLE_ACCOUNT_USER=process.env.ROLE_ACCOUNT_USER
+
+	static ROLE_PET_FULL=process.env.ROLE_PET_FULL
+	static ROLE_PET_CHILD=process.env.ROLE_PET_CHILD
+	static ROLE_PET_READONLY=process.env.ROLE_PET_READONLY
 }

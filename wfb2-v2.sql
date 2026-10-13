@@ -8,7 +8,11 @@ CREATE TABLE wfb_roles (
     CONSTRAINT v${version}_pk_feeder_roles PRIMARY KEY (id)
 );
 
-INSERT INTO wfb_roles VALUES (1000,'root','Root user'),(100,'Developer','Developer'),(10,'admin','Administrator'),(0,'user','User');
+INSERT INTO wfb_roles VALUES 
+(${ROLE_ROOT},'root','Root user'),
+(${ROLE_DEVELOPER},'Developer','Developer'),
+(${ROLE_ADMIN},'admin','Administrator'),
+(${ROLE_USER},'user','User');
 
 CREATE TABLE v${version}_feeders (
     id UUID DEFAULT UUID(),
@@ -17,14 +21,16 @@ CREATE TABLE v${version}_feeders (
     name VARCHAR(64) NOT NULL, 
     password VARCHAR(64),
     telephone VARCHAR(32),
-    role INT DEFAULT 0,
+    role INT DEFAULT ${ROLE_USER},
     CONSTRAINT v${version}_feeders_pk PRIMARY KEY (id),
     CONSTRAINT v${version}_feeders_fk_wfb_role_v2 FOREIGN KEY (role) REFERENCES wfb_roles (id)
 );
 
+-- Migrate v1 feeders table records to v${version}_feeders
 INSERT INTO v${version}_feeders (email, name, alias)
 SELECT email, name, feeder FROM feeders;
 
+-- Create v${version}_accounts table
 CREATE TABLE v${version}_accounts (
     id UUID DEFAULT UUID(),
     alias VARCHAR(16) NOT NULL,
@@ -32,10 +38,12 @@ CREATE TABLE v${version}_accounts (
     CONSTRAINT v${version}_accounts_pk PRIMARY KEY (id)
 );
 
+-- Create v${version}_accounts from v1 accounts email identifier
 INSERT INTO v${version}_accounts (alias,name)
 SELECT f.feeder,f.name FROM accounts a, feeders f
 WHERE a.email=f.email;
 
+-- Create account_roles table
 CREATE TABLE account_roles (
     id INT,
     short VARCHAR(16),
@@ -43,28 +51,36 @@ CREATE TABLE account_roles (
     CONSTRAINT v${version}_feeder_pk_roles PRIMARY KEY (id)
 );
 
-INSERT INTO account_roles VALUES (100,'owner','Owner'),(10,'admin','Administrator'),(0,'user','User');
+-- Inititialize account_roles table
+INSERT INTO account_roles VALUES 
+(${ROLE_ACCOUNT_OWNER},'owner','Owner'),
+(${ROLE_ACCOUNT_ADMIN},'admin','Administrator'),
+(${ROLE_ACCOUNT_USER},'user','User');
 
+-- Create feeders_accounts table setting feeder role on account
 CREATE TABLE feeders_accounts (
     feeder UUID NOT NULL,
     account UUID NOT NULL,
-    role INT DEFAULT 0,
+    role INT DEFAULT ${ROLE_ACCOUNT_USER},
     CONSTRAINT v${version}_feeders_pk_accounts PRIMARY KEY (feeder,account),
     CONSTRAINT v${version}_feeders_fk_accounts_feeder FOREIGN KEY (feeder) REFERENCES v${version}_feeders (id),
     CONSTRAINT v${version}_feeders_fk_accounts_account FOREIGN KEY (account) REFERENCES v${version}_accounts (id),
     CONSTRAINT v${version}_feeders_fk_accounts_role FOREIGN KEY (role) REFERENCES account_roles (id)
 );
 
+-- Load v1 owner v${version} feeders_accounts
 INSERT INTO feeders_accounts (feeder,account,role)
-SELECT nf.id, na.id, 100
+SELECT nf.id, na.id, ${ROLE_ACCOUNT_OWNER}
 FROM v${version}_accounts na, feeders f, v${version}_feeders nf
 WHERE na.alias=f.feeder AND f.email=nf.email;
 
+-- Load v1 user v${version} feeders_accounts (not owner)
 INSERT INTO feeders_accounts (feeder,account,role)
-SELECT nf.id, na.id, 0
+SELECT nf.id, na.id, ${ROLE_ACCOUNT_USER}
 FROM v${version}_accounts na, feeders fa, accounts_feeders af, feeders f, v${version}_feeders nf
 WHERE na.alias=fa.feeder AND fa.email=af.account AND af.feeder=f.email AND f.email=nf.email AND af.account<>f.email;
 
+-- Create v${version}_pets table
 CREATE TABLE v${version}_pets (
     id UUID DEFAULT UUID(),
     name VARCHAR(64) NOT NULL,
@@ -76,11 +92,13 @@ CREATE TABLE v${version}_pets (
     CONSTRAINT v${version}_pets_uk_account_name UNIQUE KEY (account,name)
 );
 
+-- Load v${version}_pets from (v1) pets table and owners in feeders_accounts
 INSERT INTO v${version}_pets(name,account,type,race)
 SELECT p.pet, fa.account, p.type, p.race
 FROM pets p, v${version}_feeders nf, feeders_accounts fa
-WHERE p.account=nf.email AND nf.id=fa.feeder AND fa.role=100;
+WHERE p.account=nf.email AND nf.id=fa.feeder AND fa.role=${ROLE_ACCOUNT_OWNER};
 
+-- Create pet_roles table
 CREATE TABLE pet_roles (
     id INT,
     short VARCHAR(16),
@@ -88,28 +106,31 @@ CREATE TABLE pet_roles (
     CONSTRAINT v${version}_pet_roles_pk PRIMARY KEY (id)
 );
 
+-- Initialize pet_roles table
 INSERT INTO pet_roles 
-VALUES (100,'user','Fully fledge feeder')
-,(10,'child','Limited configuration user')
-,(0,'read','Read only user');
+VALUES (${ROLE_PET_FULL},'user','Fully fledge feeder')
+,(${ROLE_PET_CHILD},'child','Limited configuration user')
+,(${ROLE_PET_READONLY},'read','Read only user');
 
-CREATE TABLE pets_feeders (
+-- Create feeders_pets table
+CREATE TABLE feeders_pets (
     feeder UUID NOT NULL,
     pet UUID NOT NULL,
-    role INT DEFAULT 0,
+    role INT DEFAULT ${ROLE_PET_FULL},
     CONSTRAINT v${version}_pets_feeders_pk PRIMARY KEY (feeder,pet),
     CONSTRAINT v${version}_pets_feeders_fk_feeder FOREIGN KEY (feeder) REFERENCES v${version}_feeders (id),
     CONSTRAINT v${version}_pets_feeders_fk_pet FOREIGN KEY (pet) REFERENCES v${version}_pets (id),
     CONSTRAINT v${version}_pets_feeders_fk_role FOREIGN KEY (role) REFERENCES pet_roles (id)
 );
 
-INSERT INTO pets_feeders (pet,feeder,role)
-SELECT np.id, nf.id, 100
+-- Load feeders_pets from (v1) pets and accounts table
+INSERT INTO feeders_pets (pet,feeder,role)
+SELECT np.id, nf.id, ${ROLE_PET_FULL}
 FROM v${version}_pets np, pets p, accounts_feeders af, v${version}_feeders nf
 WHERE np.name=p.pet AND p.account=af.account AND af.feeder=nf.email
 ORDER BY np.name;
 
-
+-- Create v${version}_feeds table
 CREATE TABLE v${version}_feeds (
     pet UUID NOT NULL,
     timestamp TIMESTAMP NOT NULL,
@@ -120,6 +141,7 @@ CREATE TABLE v${version}_feeds (
     CONSTRAINT v${version}_feeds_uk_pet_timestamp UNIQUE KEY (pet,timestamp)
 );
 
+-- Load v${version}_feeds from (v1) feeds and v${version}_pets and v${version}_feeders table
 INSERT INTO v${version}_feeds (pet,timestamp,feeder,quantity)
 SELECT p.id, timestamp, f.id, quantity
 FROM feeds, v${version}_pets p, v${version}_feeders f
@@ -130,15 +152,17 @@ CREATE TABLE v${version}_tokens (
     feeder UUID NOT NULL,
     pet UUID NOT NULL,
     token VARCHAR(160) NOT NULL,
+    issimulator BOOLEAN NOT NULL,
+    timestamp TIMESTAMP,
     CONSTRAINT v${version}_tokens_pk PRIMARY KEY (feeder,pet,token),
     CONSTRAINT v${version}_tokens_fk_pet FOREIGN KEY (pet) REFERENCES v${version}_pets (id),
     CONSTRAINT v${version}_tokens_fk_feeder FOREIGN KEY (feeder) REFERENCES v${version}_feeders (id)
 );
 
-INSERT INTO v${version}_tokens (feeder,pet,token)
-SELECT f.id, p.id, token
-FROM tokens, v${version}_pets p, v${version}_feeders f
-WHERE tokens.pet=p.name AND tokens.feeder=f.email;
+--INSERT INTO v${version}_tokens (feeder,pet,token)
+--SELECT f.id, p.id, token
+--FROM tokens, v${version}_pets p, v${version}_feeders f
+--WHERE tokens.pet=p.name AND tokens.feeder=f.email;
 
 RENAME TABLE tokens TO v1_tokens;
 RENAME TABLE feeds TO v1_feeds;
@@ -178,88 +202,127 @@ END $$
 DELIMITER ;
 
 DELIMITER $$
-CREATE PROCEDURE getpet(feeder VARCHAR(64),password VARCHAR(64), checked INT, pet UUID) 
+CREATE PROCEDURE getfeeder(feeder VARCHAR(64),password VARCHAR(64), checked INT) 
 BEGIN
     DECLARE _checked_ INT DEFAULT checkpassword(feeder,password,checked);
-    SELECT f.email as 'feeder', f.alias, pf.role, p.id, p.name, a.alias as 'account', p.type, p.race
-	FROM feeders f, pets_feeders pf, pets p, accounts a 
-    WHERE feeder=f.email AND f.id=pf.feeder AND pf.pet=pet AND pf.role>=0 AND pf.pet=p.id AND p.account=a.id
-        AND _checked_=1
+    SELECT f.id, f.email, f.alias, f.name, f.role
+	FROM feeders f 
+    WHERE feeder=f.email AND _checked_=1
     ;
 END $$
 DELIMITER ;
 
 DELIMITER $$
-CREATE PROCEDURE getfeedingrecords(token VARCHAR(160), feeder VARCHAR(64), password VARCHAR(64), checked INT, pet UUID, recordnumber INT) 
+CREATE OR REPLACE PROCEDURE getaccount(feeder VARCHAR(64),password VARCHAR(64), checked INT, pet UUID) 
+BEGIN
+    DECLARE _checked_ INT DEFAULT checkpassword(feeder,password,checked);
+    SELECT a.id, a.name, a.alias, fa.role
+	FROM feeders f, feeders_pets fp, accounts a, pets p   
+    WHERE _checked_=1 
+        AND f.email=feeder AND f.id=fa.feeder 
+        AND fa.account=a.id AND a.id=p.account 
+        AND p.id=pet 
+    ;
+END $$
+DELIMITER ;
+
+DELIMITER $$
+CREATE OR REPLACE PROCEDURE getpet(feeder VARCHAR(64),password VARCHAR(64), checked INT, pet UUID) 
+BEGIN
+    DECLARE _checked_ INT DEFAULT checkpassword(feeder,password,checked);
+    SELECT p.id, p.name, p.type, p.race, fp.role, 
+        a.id as 'accountid' , a.name as 'accountname', a.alias as 'accountalias', fa.role as 'accountrole'
+    FROM feeders f, feeders_pets fp, pets p, accounts a, feeders_accounts fa, feeders f2
+    WHERE _checked_=1 
+        AND feeder=f.email AND f.id=fp.feeder 
+        AND fp.pet=pet AND fp.role IN (${ROLE_PET_FULL},${ROLE_PET_CHILD},${ROLE_PET_READONLY}) AND fp.pet=p.id 
+        AND p.account=a.id AND a.id=fa.account 
+        AND fa.feeder=f2.id AND f2.email=feeder 
+    ;
+END $$
+DELIMITER ;
+
+DELIMITER $$
+CREATE PROCEDURE getfeedingrecords(token VARCHAR(160), issimulator BOOLEAN, 
+    feeder VARCHAR(64), password VARCHAR(64), checked INT, 
+    pet UUID, recordnumber INT) 
 BEGIN  
     DECLARE _checked_ INT DEFAULT checkpassword(feeder,password,checked);
+    CALL getfeeder(feeder,password,_checked_);
     CALL getpet(feeder,password,_checked_,pet);
     SELECT date_format(r.timestamp,'%Y-%m-%dT%H:%i:%sZ') AS 'timestamp',            
         r.feeder, r.quantity AS 'portion', rf.alias, rf.name
-	FROM feeders f, pets_feeders pf, feeds r, feeders rf
-    WHERE feeder=f.email AND f.id=pf.feeder AND pf.pet=pet AND pf.role>=0 AND pf.pet=r.pet AND r.feeder=rf.id AND _checked_=1
+	FROM feeders f, feeders_pets fp, feeds r, feeders rf
+    WHERE feeder=f.email AND f.id=fp.feeder AND fp.pet=pet AND fp.role IN (${ROLE_PET_FULL},${ROLE_PET_CHILD},${ROLE_PET_READONLY})
+        AND fp.pet=r.pet AND r.feeder=rf.id AND _checked_=1
 	ORDER BY r.timestamp DESC LIMIT recordnumber
     ;
-    CALL inserttoken(token, feeder, pet);
+    CALL inserttoken(token, issimulator, feeder, pet);
 END $$
 DELIMITER ;
 
 DELIMITER $$
-CREATE PROCEDURE getfeeds(token VARCHAR(160), feeder VARCHAR(64), password VARCHAR(64), pet UUID, recordnumber INT) 
+CREATE PROCEDURE getfeeds(token VARCHAR(160), issimulator BOOLEAN, 
+    feeder VARCHAR(64), password VARCHAR(64), 
+    pet UUID, recordnumber INT) 
 BEGIN  
-    CALL getfeedingrecords(token, feeder, password, 0, pet, recordnumber);
+    CALL getfeedingrecords(token, issimulator, feeder, password, 0, pet, recordnumber);
 END $$
 DELIMITER ;
 
 DELIMITER $$
-CREATE PROCEDURE inserttoken(token VARCHAR(160), feeder VARCHAR(64), pet UUID) 
+CREATE PROCEDURE getlastupdated(token VARCHAR(160), issimulator BOOLEAN, 
+    feeder VARCHAR(64), password VARCHAR(64), 
+    pet UUID) 
+BEGIN  
+    CALL getfeedingrecords(token, issimulator, feeder, password, 0, pet, 1);
+END $$
+DELIMITER ;
+
+DELIMITER $$
+CREATE PROCEDURE inserttoken(token VARCHAR(160), issimulator BOOLEAN, 
+    feeder VARCHAR(64), pet UUID) 
 BEGIN  
     SELECT COUNT(token) INTO @count 
-    FROM feeders f, pets_feeders pf, tokens t
-    WHERE feeder=f.email AND f.id=pf.feeder AND pf.pet=pet AND pf.role>=0
-            AND pf.feeder=t.feeder AND pf.pet=t.pet AND t.token=token;
+    FROM feeders f, feeders_pets fp, tokens t
+    WHERE feeder=f.email AND f.id=fp.feeder AND fp.pet=pet AND fp.role IN (${ROLE_PET_FULL},${ROLE_PET_CHILD},${ROLE_PET_READONLY})
+        AND fp.feeder=t.feeder AND fp.pet=t.pet AND t.token=token AND t.issimulator=issimulator;
     IF @count=0 THEN   
-        INSERT INTO tokens (feeder, pet, token)
-        SELECT f.id, pet, token 
-        FROM feeders f, pets_feeders pf
-        WHERE feeder=f.email AND f.id=pf.feeder AND pf.pet=pet AND pf.role>=0;
+        INSERT INTO tokens (feeder, pet, token, issimulator)
+        SELECT f.id, pet, token, issimulator 
+        FROM feeders f, feeders_pets fp
+        WHERE feeder=f.email AND f.id=fp.feeder AND fp.pet=pet AND fp.role IN (${ROLE_PET_FULL},${ROLE_PET_CHILD},${ROLE_PET_READONLY});
 	END IF;
 END $$
 DELIMITER ;
 
 DELIMITER $
-CREATE PROCEDURE gettokens(token VARCHAR(160), pet UUID) 
+CREATE PROCEDURE gettokens(token VARCHAR(160), issimulator BOOLEAN, pet UUID) 
 BEGIN  
-    SELECT t.token FROM tokens t WHERE t.token<>token AND t.pet=pet ;
+    SELECT t.token, t.issimulator FROM tokens t WHERE (t.token<>token OR t.issimulator<>issimulator) AND t.pet=pet ;
 END $$
 DELIMITER ;
 
---DELIMITER $
---CREATE FUNCTION getupdatedpet(token VARCHAR(160)) RETURNS UUID
---BEGIN  
---    DECLARE petid UUID;
---    SELECT t.pet INTO petid
---    FROM tokens t, feeds r 
---    WHERE t.token=token AND t.pet=r.pet 
---    ORDER BY r.timestamp DESC LIMIT 1 ;
---    RETURN petid;
---END $$
---DELIMITER ;
-
 DELIMITER $$
-CREATE PROCEDURE addfeed(token VARCHAR(160), feeder VARCHAR(64),password VARCHAR(64), pet UUID, timestamp TIMESTAMP, quantity FLOAT(3.2), recordnumber INT) 
+CREATE PROCEDURE addfeed(token VARCHAR(160), issimulator BOOLEAN, 
+    feeder VARCHAR(64),password VARCHAR(64), 
+    pet UUID, recordnumber INT, 
+    timestamp TIMESTAMP, quantity FLOAT(3.2)) 
 BEGIN  
     DECLARE _checked_ INT DEFAULT checkpassword(feeder,password,0);
     INSERT INTO feeds (pet,timestamp,feeder,quantity)        
-    SELECT pf.pet, timestamp, f.id, quantity FROM feeders f, pets_feeders pf
-    WHERE f.email=feeder AND f.id=pf.feeder AND pf.pet=pet AND pf.role>0 AND _checked_=1;
-    CALL getfeedingrecords(token, feeder, password, _checked_, pet, recordnumber);
-    CALL gettokens(token, pet);
+    SELECT fp.pet, timestamp, f.id, quantity FROM feeders f, feeders_pets fp
+    WHERE f.email=feeder AND f.id=fp.feeder AND fp.pet=pet AND fp.role IN (${ROLE_PET_FULL},${ROLE_PET_CHILD},${ROLE_PET_READONLY}) AND _checked_=1;
+    CALL getfeedingrecords(token, issimulator, feeder, password, _checked_, pet, recordnumber);
+    CALL gettokens(token, issimulator, pet);
 END $$
 DELIMITER ;
 
 DELIMITER $$
-CREATE PROCEDURE delfeed(token VARCHAR(160), feeder VARCHAR(64),password VARCHAR(64), pet UUID, timestamp TIMESTAMP, recordnumber INT) 
+CREATE PROCEDURE delfeed(token VARCHAR(160), issimulator BOOLEAN, 
+    feeder VARCHAR(64),password VARCHAR(64), 
+    pet UUID, recordnumber INT, 
+    timestamp TIMESTAMP) 
 BEGIN  
     DECLARE _checked_ INT DEFAULT checkpassword(feeder,password,0);
     DELETE FROM feeds
@@ -267,12 +330,12 @@ BEGIN
     AND timestamp=feeds.timestamp 
     AND feeds.feeder IN (
             SELECT f.id 
-            FROM feeders f, pets_feeders pf 
+            FROM feeders f, feeders_pets fp 
             WHERE feeder=f.email 
-            AND f.id=pf.feeder 
-            AND pf.role>0)
+            AND f.id=fp.feeder 
+            AND fp.role IN (${ROLE_PET_FULL},${ROLE_PET_CHILD}))
     ;
-    CALL getfeedingrecords(token, feeder, password, _checked_, pet, recordnumber);
+    CALL getfeedingrecords(token, issimulator, feeder, password, _checked_, pet, recordnumber);
 END $$
 DELIMITER ;
 
@@ -280,158 +343,20 @@ DELIMITER $$
 CREATE OR REPLACE PROCEDURE getfeederpets(pFeeder VARCHAR(64), pPassword VARCHAR(64))
 BEGIN
     DECLARE vChecked INT DEFAULT checkpassword(pFeeder, pPassword, 0);
-    SELECT f.email as 'feeder', f.alias as 'alias', pf.role, p.id, p.name, p.type, p.race, a.alias as 'account'
-        FROM feeders f, pets_feeders pf, pets p, accounts a
-		WHERE f.email='user@wfb.com' AND f.id=pf.feeder AND pf.pet=p.id AND p.account=a.id 
+    CALL getfeeder(pFeeder, pPassword, vChecked);
+    SELECT p.id, p.name, p.type, p.race, fp.role,
+        a.id as 'accountid' , a.name as 'accountname', a.alias as 'accountalias', fa.role as 'accountrole'
+        FROM feeders f, feeders_pets fp, pets p, accounts a, feeders_accounts fa, feeders f2
+		WHERE f.email=pFeeder AND f.id=fp.feeder AND fp.pet=p.id AND fp.role IN (${ROLE_PET_FULL},${ROLE_PET_CHILD},${ROLE_PET_READONLY})
+        AND p.account=a.id 
+        AND a.id=fa.account AND fa.feeder=f2.id AND f2.email=pFeeder
         AND vChecked=1 ;
 END $$
 DELIMITER ;
 
---CREATE OR REPLACE USER '${dbuser}'@'%' IDENTIFIED by '${dbpassword}' ; 
 GRANT EXECUTE ON PROCEDURE ${database}.getfeederpets TO '${dbuser}'@'%';
---GRANT EXECUTE ON FUNCTION ${database}.getupdatedpet TO '${dbuser}'@'%';
+GRANT EXECUTE ON PROCEDURE ${database}.getlastupdated TO '${dbuser}'@'%';
 GRANT EXECUTE ON PROCEDURE ${database}.getfeeds TO '${dbuser}'@'%';
 GRANT EXECUTE ON PROCEDURE ${database}.addfeed TO '${dbuser}'@'%';
 GRANT EXECUTE ON PROCEDURE ${database}.delfeed TO '${dbuser}'@'%';
---GRANT SELECT ON TABLE ${database}.feeders TO '${dbuser}'@'%';
---GRANT SELECT ON TABLE ${database}.pets TO '${dbuser}'@'%';
---GRANT SELECT ON TABLE ${database}.feeders_accounts TO '${dbuser}'@'%';
---GRANT INSERT, DELETE, SELECT ON TABLE ${database}.feeds TO '${dbuser}'@'%';
---GRANT INSERT, DELETE, SELECT ON TABLE ${database}.tokens TO '${dbuser}'@'%';
 
-DELIMITER $$
-CREATE FUNCTION v1getpetid(account VARCHAR(64), pet VARCHAR(64)) RETURNS UUID
-BEGIN  
-    DECLARE petid UUID;
-    SELECT p.id INTO petid
-	FROM pets p, feeders_accounts fa, feeders a
-    WHERE p.name=pet AND p.account=fa.account AND fa.role=100 AND fa.feeder=a.id AND a.email=account
-    ;
-    RETURN petid;
-END $$
-DELIMITER ;
-
-DELIMITER $$
-CREATE PROCEDURE v1getfeederaccounts(feeder VARCHAR(64)) 
-BEGIN  
-    SELECT o.email as 'account'
-	FROM feeders f, feeders_accounts fa, feeders_accounts af, feeders o
-    WHERE feeder=f.email AND f.id=fa.feeder AND fa.account=af.account AND af.role=100 AND af.feeder=o.id ;
-END $$
-DELIMITER ;
-
-DELIMITER $$
-CREATE PROCEDURE v1getaccountpets(account VARCHAR(64)) 
-BEGIN  
-    SELECT p.name as 'petname'
-	FROM feeders o, feeders_accounts af, pets p
-    WHERE account=o.email AND o.id=af.feeder AND af.role=100 AND af.account=p.account ;
-END $$
-DELIMITER ;
-
-
-DELIMITER $$
-CREATE PROCEDURE v1getfeeds(token VARCHAR(160), account VARCHAR(64), feeder VARCHAR(64), pet VARCHAR(64), recordnumber INT) 
-BEGIN  
-    SET @petid = v1getpetid(account,pet);  
-    CALL getpet(feeder,@petid);
-    SELECT date_format(r.timestamp,'%Y-%m-%dT%H:%i:%sZ') AS 'timestamp',            
-        f.email, r.quantity AS 'portion', f.alias
-	FROM pets_feeders pf, feeders f, feeds r
-    WHERE r.pet=@petid AND r.pet=pf.pet AND pf.feeder=f.id 
-    ORDER BY r.timestamp DESC LIMIT recordnumber
-    ;
-    CALL inserttoken(token, feeder, @petid);
-END $$
-DELIMITER ;
-
-DELIMITER $$
-CREATE PROCEDURE v1addfeed(token VARCHAR(160), account VARCHAR(64), feeder VARCHAR(64), pet VARCHAR(64), timestamp TIMESTAMP, quantity FLOAT(3.2), recordnumber INT) 
-BEGIN  
-    SET @petid = v1getpetid(account,pet);   
-    INSERT INTO feeds (pet,timestamp,feeder,quantity)        
-    SELECT pf.pet, timestamp, f.id, quantity FROM feeders f, pets_feeders pf
-    WHERE f.email=feeder AND f.id=pf.feeder AND pf.pet=@petid AND pf.role>0;
-    CALL v1getfeeds(token, account, feeder, pet, recordnumber);
-    CALL gettokens(token, @petid);
-END $$
-DELIMITER ;
-
-DELIMITER $$
-CREATE PROCEDURE v1delfeed(token VARCHAR(160), account VARCHAR(64), feeder VARCHAR(64), pet VARCHAR(64), timestamp TIMESTAMP, recordnumber INT) 
-BEGIN  
-    SET @petid = v1getpetid(account,pet);   
-    DELETE FROM feeds
-    WHERE @petid=feeds.pet
-    AND timestamp=feeds.timestamp 
-    AND feeds.feeder IN (
-            SELECT f.id 
-            FROM feeders f, pets_feeders pf 
-            WHERE feeder=f.email 
-            AND f.id=pf.feeder 
-            AND pf.role>0)
-    ;
-    CALL v1getfeeds(token, account, feeder, pet, recordnumber);
-END $$
-DELIMITER ;
-
-GRANT EXECUTE ON PROCEDURE ${database}.v1getfeederaccounts TO '${dbuser}'@'%';
-GRANT EXECUTE ON PROCEDURE ${database}.v1getaccountpets TO '${dbuser}'@'%';
-GRANT EXECUTE ON PROCEDURE ${database}.v1getfeeds TO '${dbuser}'@'%';
-GRANT EXECUTE ON PROCEDURE ${database}.v1addfeed TO '${dbuser}'@'%';
-GRANT EXECUTE ON PROCEDURE ${database}.v1delfeed TO '${dbuser}'@'%';
-
-# Test Feeders
-
---INSERT INTO feeders (alias,role,name,email)
---VALUES('OwnerAlias',1000,'Test Owner','owner@wfb.com');
-
---INSERT INTO feeders (alias,name,email)
---VALUES ('UserAlias','Test User','user@wfb.com');
-
-# Test Accounts
-
---INSERT INTO accounts (alias,name)
---VALUES ('TestAccount','Test Account');
-
-# Accounts feeders
-
---INSERT INTO feeders_accounts (account,feeder,role)
---SELECT a.id,f.id,100 FROM accounts a, feeders f WHERE a.alias='TestAccount' AND f.alias='OwnerAlias';
-
---INSERT INTO feeders_accounts (account,feeder,role)
---SELECT a.id,f.id,10 FROM accounts a, feeders f WHERE a.alias='TestAccount' AND f.alias='UserAlias';
-
-# Pets
-
---INSERT INTO pets (account,name,type,race)
---SELECT a.id,'CatName','Cat','Stray Cat' FROM accounts a WHERE a.alias='TestAccount';
- 
---INSERT INTO pets (account,name,type,race)
---SELECT a.id,'DogName','Dog','Labrador' FROM accounts a WHERE a.alias='TestAccount';
- 
-# Pet feeders roles
-
---INSERT INTO pets_feeders (pet,feeder,role)
---SELECT p.id, f.id, 100 FROM pets p, feeders f WHERE p.name='CatName' AND f.alias='OwnerAlias';
-
---INSERT INTO pets_feeders (pet,feeder,role)
---SELECT p.id, f.id, 10 FROM pets p, feeders f WHERE p.name='CatName' AND f.alias='UserAlias';
-
---INSERT INTO pets_feeders (pet,feeder,role)
---SELECT p.id, f.id, 100 FROM pets p, feeders f WHERE p.name='DogName' AND f.alias='OwnerAlias';
-
---INSERT INTO pets_feeders (pet,feeder,role)
---SELECT p.id, f.id, 100 FROM pets p, feeders f WHERE p.name='DogName' AND f.alias='UserAlias';
-
-# Feed records
-
---INSERT INTO feeds (pet,timestamp,feeder,quantity)
---SELECT p.id,now(),f.id,1.0 FROM pets p, feeders f WHERE p.name='CatName' AND f.alias='OwnerAlias';
-
---INSERT INTO feeds (pet,timestamp,feeder,quantity)
---SELECT p.id,now(),f.id,1.0 FROM pets p, feeders f WHERE p.name='DogName' AND f.alias='UserAlias';
-
---SELECT * FROM pets;
-
---SELECT * FROM feeders;

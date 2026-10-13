@@ -26,8 +26,8 @@ function envsetting() {
 #}
 
 #function apnconfig() {
-#    [ "$environment" != "production" ] && apnproduction="false"
-#    envsetting ${apnprops} "apnproduction"
+#    [ "$environment" != "production" ] && apnprod="false"
+#    envsetting ${apnprops} "apnprod"
 #}
 
 #function testconfig() {

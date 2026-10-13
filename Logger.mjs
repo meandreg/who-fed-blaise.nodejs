@@ -3,27 +3,69 @@ import {Labels} from './Labels.mjs';
 //const { createLogger, format, transports } = require('../');
 import  *  as  winston  from  'winston';
 import  'winston-daily-rotate-file';
-
+const { combine, timestamp, json, prettyPrint } = winston.format;
 
 export class Logger {
 
-    logger = undefined
-    module = undefined
-    method = undefined
-    label = undefined
+    static LEVEL_GLOBAL='global'
+    static LEVEL_FATAL='fatal'
+    static LEVEL_ERROR='error'
+    static LEVEL_WARNING='warning'
+    static LEVEL_INFO='info'
+    static LEVEL_DEBUG='debug'
+    static LEVEL_ALL='all'
     
-    //static level = process.env.WFB_LOGLEVEL || 'error'
-    static transports = Logger.initTransports()
+    static #INDEX_GLOBAL=-1
+    static #INDEX_FATAL
+    static #INDEX_ERROR
+    static #INDEX_WARNING
+    static #INDEX_INFO
+    static #INDEX_DEBUG
+    static #INDEX_ALL
+    
+    static #LEVELS=Logger.#INITLEVELS([Logger.LEVEL_FATAL, Logger.LEVEL_ERROR, Logger.LEVEL_WARNING, 
+        Logger.LEVEL_INFO, Logger.LEVEL_DEBUG, Logger.LEVEL_ALL])
 
-    static initTransports() {
-        const level = process.env.WFB_LOGLEVEL || 'error'
-        console.log('WFB_LOGLEVEL = '+level)
-        console.log('WFB_LOGTRANSPORT = '+process.env.WFB_LOGTRANSPORT)
+    static #LEVEL = Logger.LEVEL_ERROR
+    static #INDEX = Logger.#INDEX_ERROR
+    static #TRANSPORTS = Logger.#INITTRANSPORTS()
+    static #LOGGER = Logger.#CREATELOGGER()
+
+    #module=undefined
+    #method=undefined
+    #index=undefined
+    #level=undefined
+    #logger=undefined
+
+    static #INITLEVELS(_levels_) {
+        //console.log('#INITLEVELS('+_levels_+')')
+        Logger.#INDEX_FATAL=_levels_.indexOf(Logger.LEVEL_FATAL)
+        Logger.#INDEX_ERROR=_levels_.indexOf(Logger.LEVEL_ERROR)
+        Logger.#INDEX_WARNING=_levels_.indexOf(Logger.LEVEL_WARNING)
+        Logger.#INDEX_INFO=_levels_.indexOf(Logger.LEVEL_INFO)
+        Logger.#INDEX_DEBUG=_levels_.indexOf(Logger.LEVEL_DEBUG)
+        Logger.#INDEX_ALL=_levels_.indexOf(Logger.LEVEL_ALL)
+    
+        var levels = {}
+        levels[Logger.LEVEL_FATAL]=Logger.#INDEX_FATAL
+        //console.log('#INITLEVELS levels[LEVEL_FATAL] = '+levels[Logger.LEVEL_FATAL])
+        levels[Logger.LEVEL_ERROR]=Logger.#INDEX_ERROR
+        levels[Logger.LEVEL_WARNING]=Logger.#INDEX_WARNING
+        levels[Logger.LEVEL_INFO]=Logger.#INDEX_INFO
+        levels[Logger.LEVEL_DEBUG]=Logger.#INDEX_DEBUG
+        levels[Logger.LEVEL_ALL]=Logger.#INDEX_ALL
+        //console.log('#INITLEVELS levels[LEVEL_ALL] = '+levels[Logger.LEVEL_ALL])
         
+        //console.log('#INITLEVELS levels = '+levels)
+        return levels
+    }
+
+    static #INITTRANSPORTS() {
         switch(process.env.WFB_LOGTRANSPORT) {
             case 'file':
                 return [new winston.transports.DailyRotateFile({
-                    level: level,
+                    levels: Logger.#LEVELS,
+                    level: Logger.LEVEL_ALL,
                     filename: process.env.WFB_LOGFILE,
                     datePattern: 'YYYY-MM-DD',
                     zippedArchive: true,
@@ -31,73 +73,111 @@ export class Logger {
                     maxFiles: '2d'
                 })]
             default:
-                return [new winston.transports.Console({level: level})]
+                return [new winston.transports.Console({
+                    levels: Logger.#LEVELS,
+                    level: Logger.LEVEL_ALL
+                })]
         } 
     }
 
-    constructor(_module_,_method_) {
-        //console.log('Logger.constructor('+_module_+','+_method_+')')
-        this.setLabel(_module_,_method_)
-        this.logger = winston.createLogger({
-            format: winston.format.combine(
-                //winston.format.colorize({ all: true }),
-                winston.format.timestamp({
-                  format: 'YYYY-MM-DD hh:mm:ss.SSS',
-                }),
-                winston.format((info) => {
-                    const {
-                        timestamp, level, message, ...meta
-                    } = info;
-                    const label = meta.label
-                    delete meta.label
-                    return {
-                        timestamp, label, level, message, ...meta
-                    };
-                })(),
-                //winston.format.json()
-                winston.format.prettyPrint()
-            ),
-            transports: Logger.transports
-          });
-    }
-    
-    static setLevel(level) {
-        Logger.transports.forEach((transport, index) => transport.level = level) 
-    }
-    
-    static setDefaultLevel() {
-        Logger.setLevel(process.env.WFB_LOGLEVEL)
+    constructor(_module_, _level_) {
+        //console.log('module: '+_module_+', level: '+_level_)
+        this.#module=_module_
+        if (_level_==null || _level_==undefined || _level_==Logger.LEVEL_GLOBAL) {
+            this.setDefaultLevel() 
+        } else {
+            this.#level=_level_
+            this.#index=Logger.#LEVELS[this.#level]
+            this.#logger=Logger.#createlogger(this.#level)
+        }
     }
 
-    setLabel(module,method) {
-        //console.log('Logger.setLabel('+module+','+method+')')
-        if ( typeof module !== 'undefined' && module !== null ) {
-            this.module = module
-            this.label = this.module 
-            if ( typeof method !== 'undefined' && method !== null ) {
-                this.method = method
-                this.label = this.module + '.' + this.method
+    static #CREATELOGGER() {
+        var level=process.env.WFB_LOGLEVEL || Logger.LEVEL_ERROR
+        Logger.#LEVEL=level
+        Logger.#INDEX=Logger.#LEVELS[level]
+        return Logger.#createlogger(level)
+    }
+    
+    static #createlogger(level) {
+    
+        const logger = winston.createLogger({
+            levels: Logger.#LEVELS,
+            level: level,
+            format: combine(timestamp(), json(), prettyPrint()),
+            transports: Logger.#TRANSPORTS
+          });
+
+          return logger
+    }
+
+    static setGlobalLevel(level) {
+        const index=Logger.#LEVELS[level]
+        if (index==Logger.#INDEX_GLOBAL) {
+            Logger.#LOGGER.error('Cannot set Global Logger level to '+level+' ('+Logger.#INDEX_GLOBAL+')')
+        } else if (index>Logger.#INDEX_GLOBAL) {
+            Logger.#INDEX=index
+            Logger.#LEVEL=level
+            Logger.#LOGGER.level=level
+            Logger.#LOGGER.debug('Set Global Logger level to '+Logger.#LEVEL+' ('+Logger.#INDEX+')')
+        }
+    }
+
+    getLevel() {
+        if (this.#index>Logger.#INDEX_GLOBAL) {
+            return 
+        } else if(this.#index==Logger.#INDEX_GLOBAL) {
+            return Logger.#LEVELS[Logger.#INDEX]
+        } else {
+            return 'Unknown'
+        }
+    }
+    
+    setLevel(level) {
+        if(level==Logger.LEVEL_GLOBAL) {
+            this.setDefaultLevel()
+            return
+        }
+        const index=Logger.#LEVELS[level]
+        if (index==undefined) {
+            this.setDefaultLevel()
+        }  else if (index>Logger.#INDEX_GLOBAL) {
+            this.#index=index
+            this.#level=level
+            this.#logger=Logger.#CREATELOGGER(this.#level)
+        } 
+    }
+    
+    setDefaultLevel() {
+        this.#index=Logger.#INDEX_GLOBAL
+        this.#level=Logger.LEVEL_GLOBAL
+    }
+
+    setMethod(_method_) {
+        this.#method=_method_
+    }
+    
+    unsetMethod() {
+        delete this.#logger.defaultMeta['method']
+    }
+    
+    #log(index, level, message, meta) {
+        //console.log(this.string())
+        meta.module=this.#module
+        meta.method=this.#method
+        //console.log(meta)
+        if(this.#index==Logger.#INDEX_GLOBAL) {
+            if(index<=Logger.#INDEX) {
+                Logger.#LOGGER.log(level,message,meta)
+            }
+        } else{
+            if(index<=this.#index) {
+                this.#logger.log(level,message,meta)
             }
         }
-        //console.log('label ='+this.label)
     }
 
-    setModule(module) {
-        this.setLabel(module)
-    }
-    
-    setMethod(method) {
-        this.setLabel(this.module,method)
-    }
-    
-    log(level,messages) {
-        if(this.logger.levels[Logger.transports[0].level]>=this.logger.levels[level]) {
-            const message = this.concatenate(messages)
-            this.logger.log(level,message,{label: this.label})
-        }
-    }
-
-    concatenate(messages) {
+    #concatenate(messages) {
         var message = ""
         messages.forEach(element => {
             if(typeof element === 'object') {
@@ -108,31 +188,48 @@ export class Logger {
         return message
     }
 
-    info(...messages) {
-        this.log('info',messages)
+    info(message, ...meta) {
+        this.#log(Logger.#INDEX_INFO, Logger.LEVEL_INFO, message, meta)
     }
 
-    warn(...messages) {
-        this.log('warning',messages)
+    warn(message, ...meta) {
+        this.#log(Logger.#INDEX_WARNING, Logger.LEVEL_WARNING, message, meta)
     }
 
-    error(...messages) {
-        this.log('error',messages)
+    error(message, ...meta) {
+        this.#log(Logger.#INDEX_ERROR, Logger.LEVEL_ERROR, message, meta)
     }
 
-    debug(...messages) {
-        this.log('debug',messages)
+    debug(message, ...meta) {
+        this.#log(Logger.#INDEX_DEBUG, Logger.LEVEL_DEBUG, message, meta)
+    }
+
+    fatal(message, ...meta) {
+        this.#log(Logger.#INDEX_FATAL, Logger.LEVEL_FATAL, message, meta)
+    }
+
+    string() {
+        const global={'level': Logger.#LEVEL, 'index': Logger.#INDEX}
+        const local={'level': this.#level, 'index': this.#index, 'logger': this.#logger.level, 'module': this.#module}
+        return {'global': global, 'local': local}
     }
 }
-/*
-Logger.setLevel('debug')
-var log1 = new Logger('TESTER')
-var log2 = new Logger('TESTER','METHOD2');
-log1.info("INFO MESSAGE 1")
-log1.error("ERROR MESSAGE 1")
-log1.debug('DEBUG MESSAGE')
-log2.info('INFO MESSAGE 2')
-Logger.setLevel('error')
-log1.info('INFO MESSAGE 3','tagadad',{toto: 'DDF'})
-log2.error("ERROR MESSAGE 1")
-*/
+
+const logger=new Logger('LoggerTester',Logger.LEVEL_INFO)
+logger.setMethod('local')
+var meta={'level':'info'}
+logger.error('ERROR...',meta)
+logger.warn('WARNING...',meta)
+logger.info('INFO...',meta)
+logger.debug('DEBUG...',meta)
+
+logger.setLevel(Logger.LEVEL_GLOBAL)
+logger.setMethod('global')
+meta={'level':'global'}
+logger.error('ERROR...',meta)
+logger.warn('WARNING...',meta)
+logger.info('INFO...',meta)
+
+//log1.test('Test #1')
+//log1.setLevel('info')
+//log1.test('Test #2')
